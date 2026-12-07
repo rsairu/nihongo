@@ -1983,7 +1983,8 @@ body.dragging-word .furi-float {
   gap: 6px;
 }
 
-/* 入力欄に直接書ける: 上に #furiFloatInk を重ねる（ポインターは入力欄が受ける）。書く場所が要るので3行ぶんの高さ */
+/* 入力欄に直接書ける: 上に #furiFloatInk を重ねる（ポインターは入力欄が受ける）。書く場所が要るので3行ぶんの1.5倍の高さ。
+   読むボタンはなし（候補か Enter で読む）なので、入力欄が横幅いっぱい */
 .furi-float-field {
   position: relative;
   flex: 1;
@@ -2004,7 +2005,7 @@ body.dragging-word .furi-float {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  height: calc(3 * 1.45em + 18px);
+  height: calc(1.5 * (3 * 1.45em + 18px));
   touch-action: none; /* 指・ペンで書くときにスクロールや選択にならないように */
   padding: 8px 12px;
   border: 1px solid var(--line);
@@ -2123,16 +2124,6 @@ body.dragging-word .furi-float {
 .furi-float-icon-btn:disabled {
   opacity: 0.35;
   cursor: default;
-}
-
-#furiFloatGoBtn {
-  flex-shrink: 0;
-  background: var(--furi);
-}
-
-#furiFloatGoBtn:hover,
-#furiFloatGoBtn:focus-visible {
-  filter: brightness(0.88);
 }
 
 .furi-float-result {

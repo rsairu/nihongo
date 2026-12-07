@@ -146,10 +146,11 @@ These are plain `<script>` tags, not modules, so every file's top-level `const` 
     Open / pinned / x / y live in localStorage (`vocab-clicker-furi-float`), synced between tabs. Esc clears the ink, then the input and answer, then closes. Dropping a bubble or text on the panel reads it.
   - × `#furiFloatClear` (top-right inside `.furi-float-field`, above the ink canvas): `clearFuriFloat` empties the input, ink and answer and aborts a pending fetch.
     `syncFuriFloatClear` shows it only when there's text, ink or an answer; call it wherever one of those changes.
+  - Opening the panel, × and the ink × focus the input only for mouse/keyboard (`byPenOrTouch(e)` checks the click's `pointerType`): on a Windows touch device, focusing the textarea pops up the touch keyboard over the writing area.
   - One box for typing and writing (no toggle): `#furiFloatInk` is a canvas over `#furiFloatInput` with `pointer-events: none`; the textarea takes the pointer events.
     A **pen** always draws (even over text). **Mouse / finger** draw only when the box is empty (or ink is already there) and only after moving `INK_DRAG_PX`; a tap without moving just focuses it for typing.
     Recognition uses `requestHandwritingCandidates(strokes, size)` from `handwriting.js` (shared with the 手書き pad). Candidates go in `#furiFloatCands` (`#furiFloatInkBar`, with ↶ and ×);
-    picking one appends it to the typed text and reads at once; 読む / Enter with ink uses the first candidate. Typing a key (or any `input`) throws the ink away.
+    picking one appends it to the typed text and reads at once; Enter with ink uses the first candidate (there is no 読む button: the candidates and Enter cover it, so the field gets the whole width). Typing a key (or any `input`) throws the ink away.
     The ink bar row is always in the layout (a hint when empty): when pinned, the panel grows upward, so a row appearing mid-stroke would move the box out from under the pen.
 - `PROMPT_SETTINGS[mode].noGakusei` (ふりがな): the 小6モード harness isn't applied, the cache object is shared between the two
   levels (`cacheBanks.gakusei.furi = cacheBanks.standard.furi`), and answers are saved as `standard`.

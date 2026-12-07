@@ -89,6 +89,12 @@ function applyFuriFloatState() {
   furiFloat.style.top = pos.y + "px";
 }
 
+// ペン・指で押したとき（click の pointerType）は入力欄にフォーカスしない。
+// Windows のタッチ端末ではフォーカスでタッチキーボードが開いてしまい、書く場所がふさがる。
+function byPenOrTouch(e) {
+  return !!e && (e.pointerType === "pen" || e.pointerType === "touch");
+}
+
 function setFuriFloatOpen(open, opts) {
   furiFloatState.open = !!open;
   saveFuriFloatState();
@@ -173,7 +179,7 @@ function renderFuriFloatEntry(entry, query) {
 // - ペン: いつでも書く（字が入っていても）。
 // - マウス・指: 入力欄が空のときだけ、INK_DRAG_PX 以上動かしたら書く。動かさずに離せば、ふつうにカーソルが入って打てる。
 // - 書いたら認識（lookup/handwriting.js の requestHandwritingCandidates）→ 候補を押すと入力の後ろに足して、すぐ読む。
-//   読む / Enter は第1候補で。キーを打ち始めたら書いた字は消える。
+//   Enter は第1候補で。キーを打ち始めたら書いた字は消える。
 const furiFloatInk = document.getElementById("furiFloatInk");
 const furiFloatInkCtx = furiFloatInk.getContext("2d");
 const furiFloatInkBar = document.getElementById("furiFloatInkBar");
@@ -246,7 +252,7 @@ function syncFuriFloatClear() {
   furiFloatClear.hidden = !(furiFloatInput.value || inkStrokes.length || !furiFloatResult.hidden);
 }
 
-function clearFuriFloat() {
+function clearFuriFloat(e) {
   if (furiFloatController) furiFloatController.abort();
   furiFloatController = null;
   furiFloatFetchId++;
@@ -259,7 +265,7 @@ function clearFuriFloat() {
   furiFloatAlt.replaceChildren();
   furiFloatAlt.classList.remove("has-notes");
   syncFuriFloatClear();
-  furiFloatInput.focus();
+  if (!byPenOrTouch(e)) furiFloatInput.focus();
 }
 
 furiFloatClear.addEventListener("click", clearFuriFloat);
@@ -405,9 +411,9 @@ furiFloatInkUndoBtn.addEventListener("click", () => {
   }
 });
 
-furiFloatInkClearBtn.addEventListener("click", () => {
+furiFloatInkClearBtn.addEventListener("click", (e) => {
   clearInk();
-  furiFloatInput.focus();
+  if (!byPenOrTouch(e)) furiFloatInput.focus();
 });
 
 new ResizeObserver(syncInkCanvasSize).observe(furiFloatInk);
@@ -453,14 +459,14 @@ window.addEventListener("resize", () => {
 
 // ---- ボタン・入力 ----
 
-furiFloatBtn.addEventListener("click", () => setFuriFloatOpen(!furiFloatState.open));
+furiFloatBtn.addEventListener("click", (e) => setFuriFloatOpen(!furiFloatState.open, { noFocus: byPenOrTouch(e) }));
 furiFloatCloseBtn.addEventListener("click", () => {
   setFuriFloatOpen(false);
   furiFloatBtn.focus();
 });
 furiFloatPinBtn.addEventListener("click", () => setFuriFloatPinned(!furiFloatState.pinned));
 
-// 読む / Enter: 書いた字があれば第1候補で（認識がまだなら、すぐ認識してから）
+// Enter: 書いた字があれば第1候補で（認識がまだなら、すぐ認識してから）
 async function submitFuriFloat() {
   if (inkStrokes.length) {
     if (!inkCandidates.length) await recognizeInk();
