@@ -50,7 +50,23 @@ function parseFuriResponse(raw, query) {
   if (!reading) throw new Error("empty");
   const ruby = segs.some((s) => s.r) && sameFuriText(segs.map((s) => s.t).join(""), query) ? segs : [];
   const alt = isNoneList(altRaw) ? [] : splitReadings(altRaw).filter((r) => r !== reading);
-  return { ruby, reading, alt };
+  const notes = alt.length ? parseFuriNotes(text) : [];
+  return notes.length ? { ruby, reading, alt, notes } : { ruby, reading, alt };
+}
+
+// 読み分け: 「よみ｜いつこの読みか」を1行ずつ。→ [{ r, note }]。同じ読みの2行目は捨てる。
+// 2026-12-07 より前に保存した答えには notes がない（ほかの読み：… だけ出す）。
+function parseFuriNotes(text) {
+  const notes = [];
+  for (const m of text.matchAll(/^\s*読み分け\s*[:：]\s*(.+)$/gim)) {
+    const parts = m[1].split(/[｜|]/);
+    if (parts.length < 2) continue;
+    const r = stripWrappingQuotes(parts[0]).replace(/[（(].*?[）)]/g, "").trim();
+    const note = parts.slice(1).join("｜").trim();
+    if (!r || !note || notes.some((n) => n.r === r)) continue;
+    notes.push({ r, note });
+  }
+  return notes;
 }
 
 async function fetchFuriEntry(query, signal) {
@@ -75,39 +91,75 @@ function renderFuriError(message) {
   renderFuriMessage(message);
 }
 
-function renderFuriEntry(entry, query) {
-  helperResult.classList.remove("error");
-  helperFuriText.replaceChildren();
+// ふりがなの答えを3つの要素（本文＋ルビ・全体の読み・ほかの読み）に描く。
+// タブの ふりがな と、浮かぶ「読み」小窓（lookup/furifloat.js）の両方が使う。
+function fillFuriEntry(textEl, readingEl, altEl, entry, query) {
+  textEl.replaceChildren();
   const hasRuby = !!(entry && entry.ruby && entry.ruby.length);
   const segs = hasRuby ? entry.ruby : [{ t: query }];
   for (const s of segs) {
     if (!s.r) {
-      helperFuriText.append(document.createTextNode(s.t));
+      textEl.append(document.createTextNode(s.t));
       continue;
     }
     const ruby = document.createElement("ruby");
     const rt = document.createElement("rt");
     rt.textContent = s.r;
     ruby.append(document.createTextNode(s.t), rt);
-    helperFuriText.append(ruby);
+    textEl.append(ruby);
   }
-  helperFuriReading.textContent = hasRuby ? "" : (entry && entry.reading) || "";
+  readingEl.textContent = hasRuby ? "" : (entry && entry.reading) || "";
   const alt = (entry && entry.alt) || [];
-  helperFuriAlt.textContent = alt.length ? "ほかの読み：" + alt.join("、") : "";
+  const notes = (entry && entry.notes) || [];
+  altEl.replaceChildren();
+  altEl.classList.toggle("has-notes", notes.length > 0);
+  if (!notes.length) {
+    altEl.textContent = alt.length ? "ほかの読み：" + alt.join("、") : "";
+    return;
+  }
+  // 読み分け: 読みごとに、どんな意味・場面でその読みになるか（いちばんふつうの読みが先）
+  const label = document.createElement("div");
+  label.className = "furi-notes-label";
+  label.textContent = "読み分け";
+  altEl.append(label);
+  const main = (entry && entry.reading) || "";
+  for (const n of notes) {
+    const row = document.createElement("div");
+    row.className = "furi-note" + (n.r === main ? " is-main" : "");
+    const r = document.createElement("span");
+    r.className = "furi-note-r";
+    r.textContent = n.r;
+    const note = document.createElement("span");
+    note.className = "furi-note-text";
+    note.textContent = n.note;
+    row.append(r, note);
+    altEl.append(row);
+  }
 }
 
-const FURI_INPUT_PLACEHOLDER = "語・フレーズ・文（読みだけ）";
+function renderFuriEntry(entry, query) {
+  helperResult.classList.remove("error");
+  fillFuriEntry(helperFuriText, helperFuriReading, helperFuriAlt, entry, query);
+}
 
-helperFuriReading.addEventListener("click", async () => {
-  const text = helperFuriReading.textContent.trim();
-  if (!text || text === "コピーしました" || helperResult.classList.contains("error")) return;
+// 全体の読みをクリックでコピー（「コピーしました」を少し出して戻す）
+async function copyFuriReading(el) {
+  const text = el.textContent.trim();
+  if (!text || text === "コピーしました") return;
   try {
     await navigator.clipboard.writeText(text);
-    helperFuriReading.textContent = "コピーしました";
+    el.textContent = "コピーしました";
     setTimeout(() => {
-      if (helperFuriReading.textContent === "コピーしました") helperFuriReading.textContent = text;
+      if (el.textContent === "コピーしました") el.textContent = text;
     }, 900);
   } catch {
     /* ignore */
   }
+}
+
+const FURI_INPUT_PLACEHOLDER = "語・フレーズ・文（読みだけ）";
+
+helperFuriReading.addEventListener("click", () => {
+  if (helperResult.classList.contains("error")) return;
+  copyFuriReading(helperFuriReading);
 });

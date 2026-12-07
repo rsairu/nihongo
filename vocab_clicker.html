@@ -15,6 +15,8 @@
     <input id="knownFileInput" type="file" accept=".json,application/json" hidden />
     <a class="page-link" href="lookup.html">リトリーブ →</a>
     <a class="page-link" href="ondoku.html">音読タイマー →</a>
+    <div class="topbar-tools">
+      <button id="furiFloatBtn" class="furi-float-btn" type="button" aria-pressed="false" aria-controls="furiFloat" aria-label="読みの小窓" title="読みの小窓（タブを切り替えずに、ふりがなだけ）"><img src="icons_png/web/furigana.png" alt="" width="48" height="48" /></button>
     <div class="settings" id="settings">
       <button id="settingsBtn" class="settings-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="settingsMenu" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="settings-badge" aria-hidden="true">🎓</span><span class="settings-badge-reading" aria-hidden="true">⏳</span></button>
       <div id="settingsMenu" class="settings-menu" role="group" aria-label="設定" hidden>
@@ -47,6 +49,7 @@
           <input id="poolAutoToggle" class="switch" type="checkbox" role="switch" />
         </label>
       </div>
+    </div>
     </div>
   </header>
 
@@ -196,6 +199,32 @@
     </div>
   </footer>
 
+  <!-- 浮かぶ「読み」小窓（lookup/furifloat.js）: ふりがなだけ。履歴・タブ・待てモードとは別 -->
+  <section id="furiFloat" class="furi-float" data-dock="pinned" aria-label="読みの小窓" hidden>
+    <div id="furiFloatHead" class="furi-float-head">
+      <span class="furi-float-title"><img src="icons_png/web/furigana.png" alt="" width="48" height="48" />読み</span>
+      <button id="furiFloatPinBtn" class="furi-float-icon-btn" type="button" aria-pressed="true" aria-label="固定を外して、動かせるようにする" title="固定を外して、動かせるようにする"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v6"/></svg></button>
+      <button id="furiFloatCloseBtn" class="furi-float-icon-btn" type="button" aria-label="閉じる" title="閉じる (Esc)">&times;</button>
+    </div>
+    <form id="furiFloatForm" class="furi-float-form">
+      <span class="furi-float-field">
+        <textarea id="furiFloatInput" rows="2" placeholder="打つか、ペンで書く" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" lang="ja"></textarea>
+        <canvas id="furiFloatInk" aria-hidden="true"></canvas>
+      </span>
+      <button id="furiFloatGoBtn" type="submit">読む</button>
+    </form>
+    <div id="furiFloatInkBar" class="furi-float-inkbar">
+      <div id="furiFloatCands" class="furi-float-cands" aria-live="polite" aria-label="手書きの候補"></div>
+      <button id="furiFloatInkUndoBtn" class="furi-float-icon-btn" type="button" aria-label="一画戻す" title="一画戻す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg></button>
+      <button id="furiFloatInkClearBtn" class="furi-float-icon-btn" type="button" aria-label="書いた字を消す" title="書いた字を消す">&times;</button>
+    </div>
+    <div id="furiFloatResult" class="furi-float-result" aria-live="polite" hidden>
+      <div id="furiFloatText" lang="ja"></div>
+      <div id="furiFloatReading" title="クリックでコピー"></div>
+      <div id="furiFloatAlt"></div>
+    </div>
+  </section>
+
   <dialog id="about" aria-labelledby="aboutTitle">
     <h2 id="aboutTitle">使い方</h2>
     <p class="lede">エージェントの出力を貼り付けて解析し、単語のバブルを順に確認します。例文と意味の漢字をクリックまたは選択すると、読みと簡単な意味が表示されます。</p>
@@ -209,7 +238,8 @@
       <span><kbd>辞書形</kbd>辞書で、活用した形（疲れ果て・美しく など）で引くと辞書形（疲れ果てる）で定義し、見出しは 読み【疲れ果てる】。上の入力の横に形の名前（連用形 など）</span>
       <span><kbd>口語 / 俗語 …</kbd>辞書で、使い方のラベル（新用法・侮蔑・卑語・俗語・口語・文章語・古風。この順で並ぶ）はバッジで定義の前に。①②③ があるときは番号のすぐ後ろ。マウスを乗せると英語</span>
       <span><kbd>もしかして</kbd>辞書・漢字表記で、打ちまちがいや変換ミス（賞も無い など）のときは、正しそうな語だけを出します。押すとその語を同じタブで調べる</span>
-      <span><kbd>ふりがな</kbd>語・フレーズ・動詞・文の読みだけ（意味は出しません）。入力欄が2行になり、長い文も折り返します。漢字の上にふりがな、下に全体の読み（クリックでコピー）</span>
+      <span><kbd>読みの小窓</kbd>右上の ふりがな アイコンで開く小さな窓。タブを切り替えずに、入力した語・文の読みだけを出します。履歴には入らず、待てモードのお休み中でも使えます。📌 で右下に固定／固定を外すと見出しをつかんで好きな場所へ。バブルや選んだ文字を落としても読めます。入力欄は切り替えなしで、打つことも書くこともできます：ペンで書けばいつでも手書き、空のときは指やマウスでなぞっても手書き、軽く押せばふつうに打てます。候補を押すと入力の後ろに足して読みます（読む・Enter は第1候補）</span>
+      <span><kbd>ふりがな</kbd>語・フレーズ・動詞・文の読みだけ（意味は出しません）。入力欄が2行になり、長い文も折り返します。漢字の上にふりがな、下に全体の読み（クリックでコピー）。読み方が2つ以上ある語（根元 ねもと／こんげん など）は「読み分け」で、それぞれどんな意味・場面の読みかを出します（ふつうの読みが先）</span>
       <span><kbd>使い分け</kbd>2〜3語を「・」や空白で区切って入力 → 場面・硬さ・ニュアンスの違いと、その語にしか使えない例文。1語だけなら、まぎらわしい近い語を選んで比べる</span>
       <span><kbd>言い回し</kbd>語・フレーズ・文が、辞書に載っている決まった言い方（定型）か、決まった比喩を使ったふつうの言い方（慣用的）か、字どおりの組み合わせ（普通）か、作者独自の表現（独自）かを判定し、解説と英語（訳・直訳）を出します。入力の漢字にはふりがな。入力欄は2行。判定の横の語・「関連」の語は押すと辞書へ。Opus が考えて答えるので、ほかより少し時間がかかります</span>
       <span><kbd>漢字辞典</kbd>入力の漢字を1字ずつ（訓読み・音読み・意味・英語・よく使う言葉）。言葉をクリックで辞書へ。「よく使う言葉」の右の丸いアイコン（辞書・例文・漢字辞典・類義語・漢字表記）で、クリックしたときの調べ方を切り替え（色がついているのが選択中）</span>
@@ -232,7 +262,7 @@
   <script src="gakusei.js"></script>
   <script src="prompts.js"></script>
   <script src="store.js"></script>
-  <!-- 調べるパネル（lookup/）。この順で読み込む: 共通 → API → 中心 → 保存 → 各モード → 手書き → 設定 → 開始 -->
+  <!-- 調べるパネル（lookup/）。この順で読み込む: 共通 → API → 中心 → 保存 → 各モード → 手書き → 読みの小窓 → 設定 → 開始 -->
   <script src="lookup/common.js"></script>
   <script src="lookup/api.js"></script>
   <script src="lookup/core.js"></script>
@@ -246,6 +276,7 @@
   <script src="lookup/modes/furi.js"></script>
   <script src="lookup/modes/iimawashi.js"></script>
   <script src="lookup/handwriting.js"></script>
+  <script src="lookup/furifloat.js"></script>
   <script src="lookup/pool.js"></script>
   <script src="lookup/settings.js"></script>
   <script src="lookup/start.js"></script>

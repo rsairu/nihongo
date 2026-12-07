@@ -138,6 +138,15 @@ h1 {
   color: var(--muted);
 }
 
+/* 右上: 読みの小窓ボタンと ⚙。折り返しても離れないようにまとめる */
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  flex-shrink: 0;
+}
+
 /* ⚙ 設定（右上のドロップダウン）。待てモードなど */
 .settings {
   position: relative;
@@ -1778,6 +1787,376 @@ body.dragging-word .helper-mode[data-mode="iimawashi"] {
 
 #helperFuriAlt:empty { display: none; }
 
+/* 読み分け（ふりがなタブと読みの小窓の両方）: 読みごとに、どの意味・場面でその読みになるか。いちばんふつうの読みが先 */
+#helperFuriAlt.has-notes,
+#furiFloatAlt.has-notes {
+  display: grid;
+  grid-template-columns: auto 1fr; /* 読みの列をそろえる（各行は display: contents） */
+  gap: 4px 10px;
+  align-items: baseline;
+  margin-top: 8px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.furi-notes-label {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.furi-note {
+  display: contents;
+}
+
+.furi-note-r {
+  color: var(--furi);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.furi-note:not(.is-main) .furi-note-r {
+  color: var(--muted);
+}
+
+.furi-note-text {
+  overflow-wrap: anywhere;
+}
+
+/* 読みの小窓（lookup/furifloat.js）: 右上の ふりがな ボタンで開く。調べるパネルとは別で、履歴にも待てモードにも関係しない。
+   data-dock="pinned" は右下に固定、"float" は見出しをつかんで動かせる（位置は JS が left/top で置く）。 */
+.furi-float-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.furi-float-btn img {
+  width: 20px;
+  height: 20px;
+  opacity: 0.75;
+}
+
+.furi-float-btn:hover,
+.furi-float-btn:focus-visible {
+  border-color: var(--furi);
+}
+
+.furi-float-btn.active {
+  background: var(--furi-soft);
+  border-color: var(--furi);
+}
+
+.furi-float-btn:hover img,
+.furi-float-btn.active img {
+  opacity: 1;
+}
+
+.furi-float {
+  --accent: var(--furi);
+  --accent-soft: var(--furi-soft);
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(22rem, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  padding: 8px 12px 12px;
+  background: var(--card);
+  border: 1px solid var(--furi);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(28, 25, 21, 0.18);
+  overflow: auto;
+}
+
+.furi-float[hidden] { display: none; }
+
+.furi-float[data-dock="float"] {
+  right: auto;
+  bottom: auto;
+  /* JS が位置を入れるまでは右下と同じ場所 */
+  left: calc(100vw - min(22rem, calc(100vw - 16px)) - 20px);
+  top: 50vh;
+}
+
+.furi-float.is-dragging {
+  opacity: 0.92;
+  user-select: none;
+}
+
+.furi-float.drop-target,
+body.dragging-word .furi-float {
+  outline: 2px dashed var(--furi);
+  outline-offset: 2px;
+}
+
+.furi-float-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 -4px;
+}
+
+.furi-float[data-dock="float"] .furi-float-head {
+  cursor: grab;
+  touch-action: none;
+}
+
+.furi-float.is-dragging .furi-float-head {
+  cursor: grabbing;
+}
+
+.furi-float-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  color: var(--furi);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.furi-float-title img {
+  width: 18px;
+  height: 18px;
+}
+
+.furi-float-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.furi-float-icon-btn:hover,
+.furi-float-icon-btn:focus-visible {
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.furi-float-icon-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s ease;
+}
+
+/* 📌 固定中は塗りつぶしてまっすぐ、外すと線だけで傾く */
+#furiFloatPinBtn[aria-pressed="true"] {
+  color: var(--furi);
+}
+
+#furiFloatPinBtn[aria-pressed="true"] svg path:first-child {
+  fill: currentColor;
+}
+
+#furiFloatPinBtn[aria-pressed="false"] svg {
+  transform: rotate(40deg);
+}
+
+.furi-float-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* 入力欄に直接書ける: 上に #furiFloatInk を重ねる（ポインターは入力欄が受ける）。書く場所が要るので3行ぶんの高さ */
+.furi-float-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+#furiFloatInk {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  pointer-events: none;
+}
+
+#furiFloatInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: calc(3 * 1.45em + 18px);
+  touch-action: none; /* 指・ペンで書くときにスクロールや選択にならないように */
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+  resize: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+}
+
+#furiFloatInput:focus {
+  outline: 2px solid var(--furi-soft);
+  border-color: var(--furi);
+}
+
+/* 書いているあいだは、入力済みの字を薄くしてインクを見やすく */
+.furi-float.is-inking #furiFloatInput {
+  color: rgba(28, 25, 21, 0.3);
+  border-color: var(--furi);
+  cursor: crosshair;
+}
+
+.furi-float.is-inking #furiFloatInput::placeholder {
+  color: transparent;
+}
+
+.furi-float-inkbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  margin-top: -2px;
+}
+
+/* 書いていないときは ↶ × を隠す（場所は残す） */
+.furi-float:not(.is-inking) .furi-float-inkbar .furi-float-icon-btn {
+  visibility: hidden;
+}
+
+.furi-float-cands {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.furi-float-cand {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.furi-float-cand:first-child {
+  border-color: var(--furi);
+  background: var(--furi-soft);
+}
+
+.furi-float-cand:hover,
+.furi-float-cand:focus-visible {
+  border-color: var(--furi);
+}
+
+.furi-float-cands-status {
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.furi-float-cands.error .furi-float-cands-status {
+  color: var(--danger);
+}
+
+.furi-float-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+#furiFloatGoBtn {
+  flex-shrink: 0;
+  background: var(--furi);
+}
+
+#furiFloatGoBtn:hover,
+#furiFloatGoBtn:focus-visible {
+  filter: brightness(0.88);
+}
+
+.furi-float-result {
+  padding: 2px 2px 0;
+}
+
+.furi-float-result[hidden] { display: none; }
+
+#furiFloatText {
+  color: var(--ink);
+  font-size: 1.3rem;
+  letter-spacing: 0.1em;
+  line-height: 2;
+  overflow-wrap: anywhere;
+}
+
+#furiFloatText ruby { ruby-align: center; }
+
+#furiFloatText rt {
+  color: var(--furi);
+  font-size: 0.55em;
+  letter-spacing: 0;
+}
+
+.furi-float-result.error #furiFloatText {
+  color: var(--danger);
+  font-size: 0.9rem;
+  letter-spacing: 0;
+}
+
+#furiFloatReading {
+  margin-top: 2px;
+  color: var(--furi);
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+#furiFloatReading:empty,
+#furiFloatAlt:empty { display: none; }
+
+#furiFloatAlt {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 720px) {
+  /* スマホでは固定のとき下いっぱいに */
+  .furi-float[data-dock="pinned"] {
+    right: 8px;
+    bottom: 8px;
+    width: calc(100vw - 16px);
+  }
+}
+
 /* 言い回し: 入力を大きく出し、核（判定した部分）に下線のような色。下に 判定 → 解説 → 英語（訳・直訳）→ 関連。 */
 #helperIimawashiText {
   margin-top: 2px;
@@ -2518,8 +2897,8 @@ button.did-you-mean-btn:focus-visible {
     row-gap: 8px;
   }
 
-  /* ⚙ は行の右端に置き、メニュー（右揃え）が画面に収まるように */
-  .settings {
+  /* 読みの小窓と ⚙ は行の右端に置き、メニュー（右揃え）が画面に収まるように */
+  .topbar-tools {
     margin-left: auto;
   }
 

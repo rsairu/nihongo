@@ -47,6 +47,7 @@ The lookup panel is split into these files, loaded in this order on both pages:
 | `lookup/saved.js` | Saving and restoring through `store.js`: `persistModeEntry`, `storeKeysFor`, `applyStoredEntries` (+ `repairStoredEntry` / `repairWordList` for old saved answers), `hydrateFromStore`, `initLookupStore`, `?q=` deep links. |
 | `lookup/modes/<mode>.js` | One file per mode (`dict`, `kanji`, `sentence`, `thes`, `cmp`, `jiten`, `furi`, `iimawashi`): that mode's elements, state, `parse…Response`, `fetch…`, `render…` and its own buttons. 辞書 also has 英訳 / 訳語; 例文 has 作り直し, its 英訳 and highlight-to-look-up; 漢字辞典 has the follow-up picker. |
 | `lookup/handwriting.js` | The 手書き toggle, canvas, Google recognition, candidates and draft. |
+| `lookup/furifloat.js` | 読みの小窓 (`#furiFloat`): the floating ふりがな panel, with typing and handwriting in one box. Loaded after `handwriting.js` (uses `requestHandwritingCandidates`) and the modes (`fillFuriEntry` / `fetchFuriEntry`). |
 | `lookup/pool.js` | 待てモード's あとで pool: words typed during the cooldown, the Opus pick (`pickPoolWord`), the pills. Loaded before `settings.js`, which calls into it. |
 | `lookup/settings.js` | The ⚙ menu: 文字の大きさ, アイコンだけ表示, 小6モード (`setGakuseiMode`, including the cache bank swap), 待てモード (`readingBlocked`, cooldown). |
 | `lookup/start.js` | Runs last: `renderHelperModes()` and `initLookupStore()`. |
@@ -114,7 +115,11 @@ These are plain `<script>` tags, not modules, so every file's top-level `const` 
   kanji/digit run; `parseRubyLine` turns it into `[{ t, r? }]` for `<ruby>`. The whole-reading line (`#helperFuriReading`,
   click to copy) is shown only when there's no ruby: if the ruby's base text doesn't match Q (`sameFuriText`), the ruby is
   dropped and Q is shown plain with the reading under it. Q and its ruby are normal weight, with a little letter-spacing on Q. `別:` lists other readings that change
-  the meaning (生物 → なまもの), shown as ほかの読み.
+  the meaning (生物 → なまもの).
+  - 読み分け (2026-12-07): when `別:` isn't なし, the answer also has one `読み分け: よみ｜note` line per reading (the main reading first): when Q is read that way,
+    a short example, and whether that meaning is usually written with other kanji (根元 こんげん → ふつうは「根源」). `parseFuriNotes` keeps them as `entry.notes` `[{ r, note }]`.
+    `fillFuriEntry` (shared by the tab and 読みの小窓) shows them as a two-column grid (`.has-notes`, `.furi-note`, the main reading `.is-main` in color).
+    Answers saved before this have no notes and still show 「ほかの読み：…」. The prompt says "Output these lines…(3 lines, plus 読み分け…)": an earlier "3 lines and nothing else" made the model skip them.
 - 言い回し (`iimawashi`, `buildIimawashiPrompt`, `parseIimawashiResponse`, Opus 5.5 at effort medium, maxTokens 4096 for thinking):
   for a word, phrase or sentence, judges whether it's an established expression, a normal way to say it, or the author's own wording,
   and translates it. Labels: `ルビ:` (same `{よみ}` form as ふりがな, read with `parseRubyLine`; kept as `entry.ruby` only when its text is exactly Q, since 核 is located by character offset), `判定:` (one of `IIMAWASHI_VERDICTS`: 定型 dictionary idiom / 慣用的 conventional figure used the usual way /
@@ -130,6 +135,18 @@ These are plain `<script>` tags, not modules, so every file's top-level `const` 
   - English is hidden like 辞書's 英訳: one 英訳を表示 button (`#helperIimawashiEnBtn`) shows both 訳 and 直訳 (`#helperIimawashiEn`).
     They come in the same reply, so no second request. 直訳 is left out when it's the same as 訳 (`sameEnglish`). Shown/hidden is
     remembered per history item (`modeState(item, "iimawashi").enShown`, passed to `renderIimawashiEntry` by `paintHelperItem`).
+- 読みの小窓 (2026-12-07, `lookup/furifloat.js`): a floating ふりがな panel, opened by the round furigana button (`#furiFloatBtn`) left of ⚙ in the topbar
+  (both sit in `.topbar-tools` so they wrap together). `#furiFloat` sits at the end of `<body>` on both pages, with its own input (`#furiFloatInput`), form and result
+  (`#furiFloatText` / `#furiFloatReading` / `#furiFloatAlt`, drawn by the same `fillFuriEntry` as the tab; `copyFuriReading` for click-to-copy).
+  - It calls `fetchFuriEntry` directly, **never `helperLookup`**: no history row (`record_lookup`), no tab/mode change, and 待てモード doesn't block it or start a cooldown.
+  - Not saved: it reads `furiCache` but writes only its own in-memory `furiFloatCache` (writing `furiCache` would make a later tab lookup a cache hit that never gets persisted).
+  - 📌 `#furiFloatPinBtn`: `data-dock="pinned"` = fixed bottom-right (full width at the bottom on phones); `"float"` = drag the header (`#furiFloatHead`, pointer events) anywhere, clamped to the viewport.
+    Open / pinned / x / y live in localStorage (`vocab-clicker-furi-float`), synced between tabs. Esc clears the ink or the input, then closes. Dropping a bubble or text on the panel reads it.
+  - One box for typing and writing (no toggle): `#furiFloatInk` is a canvas over `#furiFloatInput` with `pointer-events: none`; the textarea takes the pointer events.
+    A **pen** always draws (even over text). **Mouse / finger** draw only when the box is empty (or ink is already there) and only after moving `INK_DRAG_PX`; a tap without moving just focuses it for typing.
+    Recognition uses `requestHandwritingCandidates(strokes, size)` from `handwriting.js` (shared with the 手書き pad). Candidates go in `#furiFloatCands` (`#furiFloatInkBar`, with ↶ and ×);
+    picking one appends it to the typed text and reads at once; 読む / Enter with ink uses the first candidate. Typing a key (or any `input`) throws the ink away.
+    The ink bar row is always in the layout (a hint when empty): when pinned, the panel grows upward, so a row appearing mid-stroke would move the box out from under the pen.
 - `PROMPT_SETTINGS[mode].noGakusei` (ふりがな): the 小6モード harness isn't applied, the cache object is shared between the two
   levels (`cacheBanks.gakusei.furi = cacheBanks.standard.furi`), and answers are saved as `standard`.
 - The proxy (`api/claude.js`) allows only the three 5.5 model IDs, caps max_tokens at 4096 (言い回し needs room to think),

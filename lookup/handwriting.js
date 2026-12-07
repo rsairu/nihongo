@@ -240,12 +240,46 @@ function normalizeHandwritingCandidate(raw) {
 }
 
 // Google 入力ツール（翻訳の手書き入力と同じエンドポイント）の ink 形式: 各ストロークを [xs, ys, ts] に
-function handwritingInk() {
-  return handwritingStrokes.map((stroke) => [
+function strokesToInk(strokes) {
+  return strokes.map((stroke) => [
     stroke.map((p) => Math.round(p.x)),
     stroke.map((p) => Math.round(p.y)),
     stroke.map((p) => p.t)
   ]);
+}
+
+// ストローク → 候補の配列（表記ゆれを揃えて重複を除く）。失敗したら throw。
+// 手書きパッドと 読みの小窓（lookup/furifloat.js）の両方が使う。
+async function requestHandwritingCandidates(strokes, size) {
+  const body = {
+    requests: [{
+      writing_guide: { writing_area_width: Math.round(size.w), writing_area_height: Math.round(size.h) },
+      ink: strokesToInk(strokes),
+      language: HANDWRITING_LANGUAGE,
+      max_num_results: HANDWRITING_MAX_CANDIDATES,
+      max_completions: 0
+    }]
+  };
+  const res = await fetch(HANDWRITING_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  // 形式: ["SUCCESS", [[id, [候補...], [], {...}]]]
+  if (!Array.isArray(data) || data[0] !== "SUCCESS") throw new Error(String((data && data[0]) || "unexpected response"));
+  const raw = (data[1] && data[1][0] && data[1][0][1]) || [];
+  const seen = new Set();
+  const candidates = [];
+  for (const c of raw) {
+    const text = normalizeHandwritingCandidate(c);
+    if (text && !seen.has(text)) {
+      seen.add(text);
+      candidates.push(text);
+    }
+  }
+  return candidates.slice(0, HANDWRITING_MAX_CANDIDATES);
 }
 
 async function recognizeHandwriting() {
@@ -254,37 +288,10 @@ async function recognizeHandwriting() {
   const requestId = ++handwritingRequestId;
   handwritingCandidates.classList.add("loading");
   if (!handwritingCandidates.querySelector(".handwriting-candidate")) setHandwritingStatus("認識中…");
-  const body = {
-    requests: [{
-      writing_guide: { writing_area_width: Math.round(handwritingSize.w), writing_area_height: Math.round(handwritingSize.h) },
-      ink: handwritingInk(),
-      language: HANDWRITING_LANGUAGE,
-      max_num_results: HANDWRITING_MAX_CANDIDATES,
-      max_completions: 0
-    }]
-  };
   try {
-    const res = await fetch(HANDWRITING_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const candidates = await requestHandwritingCandidates(handwritingStrokes, handwritingSize);
     if (requestId !== handwritingRequestId) return;
-    // 形式: ["SUCCESS", [[id, [候補...], [], {...}]]]
-    if (!Array.isArray(data) || data[0] !== "SUCCESS") throw new Error(String((data && data[0]) || "unexpected response"));
-    const raw = (data[1] && data[1][0] && data[1][0][1]) || [];
-    const seen = new Set();
-    const candidates = [];
-    for (const c of raw) {
-      const text = normalizeHandwritingCandidate(c);
-      if (text && !seen.has(text)) {
-        seen.add(text);
-        candidates.push(text);
-      }
-    }
-    renderHandwritingCandidates(candidates.slice(0, HANDWRITING_MAX_CANDIDATES));
+    renderHandwritingCandidates(candidates);
   } catch (err) {
     if (requestId !== handwritingRequestId) return;
     console.warn("handwriting recognition failed", err);

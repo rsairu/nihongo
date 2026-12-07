@@ -250,14 +250,26 @@ function buildCmpPrompt(words, context) {
 //   ルビ: Q をそのまま写し、漢字（や数字）のかたまりのすぐ後ろに {よみ} を足した形。かな・記号には付けない。
 //   読み: Q 全体のひらがな。ルビ: の本文が Q と合わないときは、アプリは ルビ を捨てて 読み だけ出す。
 //   別:   1語だけで、意味のちがう別の読みがあるとき（生物 → なまもの）。なければ なし。
+//   読み分け: 別 があるときだけ、読みごとに1行（いちばんふつうの読みが先）。「よみ｜どんな意味・場面でこの読みか」。
+//             parseFuriNotes が読む。2026-12-07 追加（根元 ねもと／こんげん、どちらか分からなかったので）。
 function buildFuriPrompt(query) {
   return [
-    "Give the reading of this Japanese text (a word, phrase, verb or sentence). Readings only: no meaning, translation or commentary.",
+    "Give the reading of this Japanese text (a word, phrase, verb or sentence). Readings only: no meaning, translation or commentary, except the short 読み分け notes described below.",
     "Read it the way a native speaker would read it aloud in this context: correct rendaku, 熟字訓 (今日・大人・明日), counters and numbers.",
-    "Output these 3 lines and nothing else:",
+    "Output these lines and nothing else (3 lines, plus the 読み分け lines when 別 is not なし):",
     "ルビ: <Q copied exactly, character for character, with its hiragana reading in {} right after each run of kanji or digits. Kana, katakana and punctuation get no {}.>",
     "読み: <all of Q in hiragana (katakana words stay katakana), punctuation kept>",
     "別: <only if Q is a single word or set phrase with another common reading that changes the meaning, list those readings separated by 、; otherwise なし>",
+    "読み分け: (required whenever 別 is not なし; one line per reading: the reading in 読み first, then each reading in 別; leave out entirely when 別 is なし) <reading>｜<one short plain-Japanese note telling a learner when Q is read this way: the meaning or kind of context, then one short example phrase in 「」. Say so if this meaning is more often written with other kanji (e.g. ふつうは「根源」と書く) or if this reading is rare.>",
+    "",
+    "When 別 is not なし, ルビ and 読み use the most common reading.",
+    "",
+    "Example for 生物:",
+    "ルビ: 生物{せいぶつ}",
+    "読み: せいぶつ",
+    "別: なまもの",
+    "読み分け: せいぶつ｜生きているもの全体。ふつうはこちら。「海の生物」",
+    "読み分け: なまもの｜火を通していない食べ物。「生物なのでお早めに」",
     "",
     "Example for 昨日は雨が降った。",
     "ルビ: 昨日{きのう}は雨{あめ}が降{ふ}った。",
