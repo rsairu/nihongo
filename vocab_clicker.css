@@ -2024,6 +2024,39 @@ body.dragging-word .furi-float {
   border-color: var(--furi);
 }
 
+/* × クリア: 入力欄の右上（3行あるので縦の真ん中ではなく上に）。入力・書いた字・答えを全部消す */
+.furi-float-clear {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 1; /* インクのキャンバスより上 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.furi-float-clear[hidden] { display: none; }
+
+.furi-float-clear:hover,
+.furi-float-clear:focus-visible {
+  background: var(--furi-soft);
+  color: var(--furi);
+  outline: none;
+}
+
+/* 打った字が × の下にもぐらないように */
+#furiFloatInput {
+  padding-right: 30px;
+}
+
 /* 書いているあいだは、入力済みの字を薄くしてインクを見やすく */
 .furi-float.is-inking #furiFloatInput {
   color: rgba(28, 25, 21, 0.3);

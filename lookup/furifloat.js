@@ -120,6 +120,7 @@ function setFuriFloatPinned(pinned) {
 
 function renderFuriFloatMessage(text, isError) {
   furiFloatResult.hidden = false;
+  syncFuriFloatClear();
   furiFloatResult.classList.toggle("error", !!isError);
   furiFloatText.textContent = text;
   furiFloatReading.textContent = "";
@@ -130,6 +131,7 @@ async function furiFloatLookup(raw) {
   const query = stripLineBreaks(raw != null ? String(raw) : furiFloatInput.value).trim();
   if (!query) return;
   if (raw != null) furiFloatInput.value = query;
+  syncFuriFloatClear();
   if (furiFloatController) furiFloatController.abort();
   furiFloatController = null;
   const fetchId = ++furiFloatFetchId;
@@ -161,6 +163,7 @@ async function furiFloatLookup(raw) {
 
 function renderFuriFloatEntry(entry, query) {
   furiFloatResult.hidden = false;
+  syncFuriFloatClear();
   furiFloatResult.classList.remove("error");
   fillFuriEntry(furiFloatText, furiFloatReading, furiFloatAlt, entry, query);
 }
@@ -233,7 +236,33 @@ function syncInkUi() {
   const inking = inkStrokes.length > 0;
   furiFloat.classList.toggle("is-inking", inking);
   furiFloatInkUndoBtn.disabled = !inking;
+  syncFuriFloatClear();
 }
+
+// × クリア: 入力・書いた字・答えのどれかがあるときだけ出す
+const furiFloatClear = document.getElementById("furiFloatClear");
+
+function syncFuriFloatClear() {
+  furiFloatClear.hidden = !(furiFloatInput.value || inkStrokes.length || !furiFloatResult.hidden);
+}
+
+function clearFuriFloat() {
+  if (furiFloatController) furiFloatController.abort();
+  furiFloatController = null;
+  furiFloatFetchId++;
+  clearInk();
+  furiFloatInput.value = "";
+  furiFloatResult.hidden = true;
+  furiFloatResult.classList.remove("error");
+  furiFloatText.textContent = "";
+  furiFloatReading.textContent = "";
+  furiFloatAlt.replaceChildren();
+  furiFloatAlt.classList.remove("has-notes");
+  syncFuriFloatClear();
+  furiFloatInput.focus();
+}
+
+furiFloatClear.addEventListener("click", clearFuriFloat);
 
 function clearInk() {
   clearTimeout(inkTimer);
@@ -450,7 +479,7 @@ furiFloatInput.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
     if (inkStrokes.length) clearInk();
-    else if (furiFloatInput.value) furiFloatInput.value = "";
+    else if (furiFloatInput.value || !furiFloatResult.hidden) clearFuriFloat();
     else setFuriFloatOpen(false);
     return;
   }
@@ -463,6 +492,7 @@ furiFloatInput.addEventListener("keydown", (e) => {
 
 furiFloatInput.addEventListener("input", () => {
   if (inkStrokes.length && !inkStroke) clearInk(); // IME・貼り付けで入力が変わったときも打つほうを優先
+  syncFuriFloatClear();
   const value = furiFloatInput.value;
   if (!/[\r\n]/.test(value)) return;
   const caret = stripLineBreaks(value.slice(0, furiFloatInput.selectionStart)).length;

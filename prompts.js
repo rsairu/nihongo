@@ -250,8 +250,10 @@ function buildCmpPrompt(words, context) {
 //   ルビ: Q をそのまま写し、漢字（や数字）のかたまりのすぐ後ろに {よみ} を足した形。かな・記号には付けない。
 //   読み: Q 全体のひらがな。ルビ: の本文が Q と合わないときは、アプリは ルビ を捨てて 読み だけ出す。
 //   別:   1語だけで、意味のちがう別の読みがあるとき（生物 → なまもの）。なければ なし。
-//   読み分け: 別 があるときだけ、読みごとに1行（いちばんふつうの読みが先）。「よみ｜どんな意味・場面でこの読みか」。
+//   読み分け: 別 があるときだけ、読みごとに1行（いちばんふつうの読みが先）。「よみ｜どの読みかの手がかり」。
 //             parseFuriNotes が読む。2026-12-07 追加（根元 ねもと／こんげん、どちらか分からなかったので）。
+//             ふりがなは読みのためのモードなので、手がかりは短く（ラベル＋短い用例、20字ほど）。定義・説明・送り仮名の話は入れない
+//             （長いと読む流れが切れる。意味は辞書などのモードで）。
 function buildFuriPrompt(query) {
   return [
     "Give the reading of this Japanese text (a word, phrase, verb or sentence). Readings only: no meaning, translation or commentary, except the short 読み分け notes described below.",
@@ -259,8 +261,8 @@ function buildFuriPrompt(query) {
     "Output these lines and nothing else (3 lines, plus the 読み分け lines when 別 is not なし):",
     "ルビ: <Q copied exactly, character for character, with its hiragana reading in {} right after each run of kanji or digits. Kana, katakana and punctuation get no {}.>",
     "読み: <all of Q in hiragana (katakana words stay katakana), punctuation kept>",
-    "別: <only if Q is a single word or set phrase with another common reading that changes the meaning, list those readings separated by 、; otherwise なし>",
-    "読み分け: (required whenever 別 is not なし; one line per reading: the reading in 読み first, then each reading in 別; leave out entirely when 別 is なし) <reading>｜<one short plain-Japanese note telling a learner when Q is read this way: the meaning or kind of context, then one short example phrase in 「」. Say so if this meaning is more often written with other kanji (e.g. ふつうは「根源」と書く) or if this reading is rare.>",
+    "別: <only if Q is a single word or set phrase with another common reading that changes the meaning, list those readings separated by 、 (at most 3, the most common ones; leave out rare readings); otherwise なし>",
+    "読み分け: (required whenever 別 is not なし; one line per reading: the reading in 読み first, then each reading in 別; leave out entirely when 別 is なし) <reading>｜<a cue of a few words that tells the reader which reading it is, not a definition: a short label (音読み, 動詞「及ぶ」, 接続詞「AおよびB」, or one or two words of sense like 食べ物) and/or one or two short words or phrases where Q is read this way (「普及」「言及」). At most about 20 characters. No explanations, no full sentences, no notes on spelling or okurigana, no ふつうはこちら.>",
     "",
     "When 別 is not なし, ルビ and 読み use the most common reading.",
     "",
@@ -268,8 +270,16 @@ function buildFuriPrompt(query) {
     "ルビ: 生物{せいぶつ}",
     "読み: せいぶつ",
     "別: なまもの",
-    "読み分け: せいぶつ｜生きているもの全体。ふつうはこちら。「海の生物」",
-    "読み分け: なまもの｜火を通していない食べ物。「生物なのでお早めに」",
+    "読み分け: せいぶつ｜「海の生物」「生物学」",
+    "読み分け: なまもの｜食べ物。「生物につき」",
+    "",
+    "Example for 及:",
+    "ルビ: 及{きゅう}",
+    "読み: きゅう",
+    "別: および、およぶ",
+    "読み分け: きゅう｜音読み。「普及」「言及」",
+    "読み分け: および｜接続詞「AおよびB」",
+    "読み分け: およぶ｜動詞「被害が及ぶ」",
     "",
     "Example for 昨日は雨が降った。",
     "ルビ: 昨日{きのう}は雨{あめ}が降{ふ}った。",

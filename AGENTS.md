@@ -116,8 +116,10 @@ These are plain `<script>` tags, not modules, so every file's top-level `const` 
   click to copy) is shown only when there's no ruby: if the ruby's base text doesn't match Q (`sameFuriText`), the ruby is
   dropped and Q is shown plain with the reading under it. Q and its ruby are normal weight, with a little letter-spacing on Q. `別:` lists other readings that change
   the meaning (生物 → なまもの).
-  - 読み分け (2026-12-07): when `別:` isn't なし, the answer also has one `読み分け: よみ｜note` line per reading (the main reading first): when Q is read that way,
-    a short example, and whether that meaning is usually written with other kanji (根元 こんげん → ふつうは「根源」). `parseFuriNotes` keeps them as `entry.notes` `[{ r, note }]`.
+  - 読み分け (2026-12-07): when `別:` isn't なし, the answer also has one `読み分け: よみ｜note` line per reading (the main reading first). `parseFuriNotes` keeps them as `entry.notes` `[{ r, note }]`.
+    The note is a **reading cue, not a definition** (about 20 characters): a short label (音読み, 動詞「及ぶ」, 接続詞「AおよびB」, a word of sense like 食べ物) and/or one or two short
+    words where Q is read that way (「普及」「言及」). No explanations, no okurigana/spelling notes, no ふつうはこちら: ふりがな is for reading, long notes break the reading flow,
+    and meaning belongs in the other modes. `別:` is capped at the 3 most common readings (a single kanji like 生 otherwise lists ten).
     `fillFuriEntry` (shared by the tab and 読みの小窓) shows them as a two-column grid (`.has-notes`, `.furi-note`, the main reading `.is-main` in color).
     Answers saved before this have no notes and still show 「ほかの読み：…」. The prompt says "Output these lines…(3 lines, plus 読み分け…)": an earlier "3 lines and nothing else" made the model skip them.
 - 言い回し (`iimawashi`, `buildIimawashiPrompt`, `parseIimawashiResponse`, Opus 5.5 at effort medium, maxTokens 4096 for thinking):
@@ -141,7 +143,9 @@ These are plain `<script>` tags, not modules, so every file's top-level `const` 
   - It calls `fetchFuriEntry` directly, **never `helperLookup`**: no history row (`record_lookup`), no tab/mode change, and 待てモード doesn't block it or start a cooldown.
   - Not saved: it reads `furiCache` but writes only its own in-memory `furiFloatCache` (writing `furiCache` would make a later tab lookup a cache hit that never gets persisted).
   - 📌 `#furiFloatPinBtn`: `data-dock="pinned"` = fixed bottom-right (full width at the bottom on phones); `"float"` = drag the header (`#furiFloatHead`, pointer events) anywhere, clamped to the viewport.
-    Open / pinned / x / y live in localStorage (`vocab-clicker-furi-float`), synced between tabs. Esc clears the ink or the input, then closes. Dropping a bubble or text on the panel reads it.
+    Open / pinned / x / y live in localStorage (`vocab-clicker-furi-float`), synced between tabs. Esc clears the ink, then the input and answer, then closes. Dropping a bubble or text on the panel reads it.
+  - × `#furiFloatClear` (top-right inside `.furi-float-field`, above the ink canvas): `clearFuriFloat` empties the input, ink and answer and aborts a pending fetch.
+    `syncFuriFloatClear` shows it only when there's text, ink or an answer; call it wherever one of those changes.
   - One box for typing and writing (no toggle): `#furiFloatInk` is a canvas over `#furiFloatInput` with `pointer-events: none`; the textarea takes the pointer events.
     A **pen** always draws (even over text). **Mouse / finger** draw only when the box is empty (or ink is already there) and only after moving `INK_DRAG_PX`; a tap without moving just focuses it for typing.
     Recognition uses `requestHandwritingCandidates(strokes, size)` from `handwriting.js` (shared with the 手書き pad). Candidates go in `#furiFloatCands` (`#furiFloatInkBar`, with ↶ and ×);
