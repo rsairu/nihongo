@@ -1,47 +1,47 @@
-// prompts.js — リトリーブのパネルが Claude に送るプロンプトをすべてここに集める。
-// lookup.html と vocab_clicker.html の両方で、lookup/ の各ファイルより前に読み込む（普通の <script>。ここの名前はそのまま共有される）。
+// prompts.js — Collects every prompt the Retrieve panels send to Claude in one place.
+// Loaded in both lookup.html and vocab_clicker.html, before the files in lookup/ (a plain <script>, so the names defined here are shared as-is).
 //
-// 文言は自由に変えてよい。ただし各プロンプトは「ラベル: 内容」の行で返させていて、
-// lookup/modes/*.js のパーサーがそのラベルで読む。ラベル名と行の形（｜ や ; の区切り）は変えないこと。
-// 各プロンプトの上に「解析: 関数名 / ラベル」を書いてある。
-// JITEN_MAX_WORDS と CMP_LETTERS は lookup/modes/jiten.js・cmp.js 側の定数、usageLabelPromptList は lookup/modes/dict.js（パーサーと共有）。
+// Feel free to change the wording. But each prompt has the model reply in "label: content" lines,
+// and the parsers in lookup/modes/*.js read them by those labels. Don't change the label names or the line format (the ｜ and ; separators).
+// Above each prompt is a "Parser: function name / labels" note.
+// JITEN_MAX_WORDS and CMP_LETTERS are constants in lookup/modes/jiten.js and cmp.js; usageLabelPromptList is in lookup/modes/dict.js (shared with the parser).
 
 const CLAUDE_MODEL = "claude-haiku-5-5";
 const CLAUDE_MODEL_SONNET = "claude-sonnet-5-5";
 const CLAUDE_MODEL_OPUS = "claude-opus-5-5";
 
-// モード別の設定。
-// 2026-11-09: 4.5 世代から 5.5 世代へ。5.5 世代は API の決まりが変わった:
-//   - temperature は送れない（既定値以外は 400）。どのモードも送らない。例文の「毎回ちがう文」はプロンプトの指示と前の文の一覧で出す。
-//   - 考える（adaptive thinking）のが既定。考えた分も max_tokens に数えられるので、ほかのモードは thinking: false で切る
-//     （Haiku は {type:"disabled"}、Sonnet は {type:"between_tools"}。lookup/api.js の thinkingOffFor）。
-//     Opus 5.5 は切れない。effort で考える量を決める。
-//   - トークナイザーが変わり、同じ文が約3割多いトークンになる。max_tokens はそのぶん増やした（使った分しかかからない）。
-// effort: low | medium | high（考えない設定のモデルは high まで）。max_tokens の上限は Vercel のプロキシ側（api/claude.js）。
-// noGakusei: true のモードは小6モードのハーネスをかけない（lookup/api.js の requestPrompt / lookup/saved.js の persistModeEntry）。
+// Per-mode settings.
+// API constraints for these models:
+//   - temperature can't be sent (anything other than the default returns a 400). No mode sends it.
+//   - Thinking (adaptive thinking) is on by default and counts toward max_tokens, so the other modes turn it off with thinking: false
+//     (Haiku uses {type:"disabled"}, Sonnet uses {type:"between_tools"}; see thinkingOffFor in lookup/api.js).
+//     Opus 5.5 can't turn it off; effort sets how much it thinks.
+//   - max_tokens has headroom; you only pay for what's used.
+// effort: low | medium | high (models with thinking off go up to high). The max_tokens cap lives on the Vercel proxy side (api/claude.js).
+// Modes with noGakusei: true don't get the grade-6 mode (小6モード) harness (requestPrompt in lookup/api.js / persistModeEntry in lookup/saved.js).
 const PROMPT_SETTINGS = {
-  dict:     { model: CLAUDE_MODEL_SONNET, maxTokens: 580,  effort: "high", thinking: false }, // 辞書（定義）
-  en:       { model: CLAUDE_MODEL,        maxTokens: 260,  effort: "high", thinking: false }, // 辞書（英訳を表示）
-  gloss:    { model: CLAUDE_MODEL,        maxTokens: 80,   effort: "high", thinking: false }, // 辞書（訳語を表示）: 訳 のない保存済みの答えだけ
-  sentence: { model: CLAUDE_MODEL_SONNET, maxTokens: 340,  effort: "high", thinking: false }, // 例文
-  jiten:    { model: CLAUDE_MODEL_SONNET, maxTokens: 640,  effort: "high", thinking: false }, // 漢字辞典（1字1リクエスト）
-  thes:     { model: CLAUDE_MODEL,        maxTokens: 370,  effort: "high", thinking: false }, // 類義語
-  cmp:      { model: CLAUDE_MODEL_SONNET, maxTokens: 1300, effort: "high", thinking: false }, // 使い分け
-  kanji:    { model: CLAUDE_MODEL_SONNET, maxTokens: 290,  effort: "high", thinking: false }, // 漢字表記
-  // ふりがな: 読みだけ。文を入れることもあるので max_tokens は多め（使った分しかかからない）。
-  // noGakusei: 読みは小6モードでも同じなので、ハーネスをかけず、答えも2つのレベルで共有する（保存は standard）。
+  dict:     { model: CLAUDE_MODEL_SONNET, maxTokens: 580,  effort: "high", thinking: false }, // Dictionary (definition)
+  en:       { model: CLAUDE_MODEL,        maxTokens: 260,  effort: "high", thinking: false }, // Dictionary: show English translation (英訳を表示)
+  gloss:    { model: CLAUDE_MODEL,        maxTokens: 80,   effort: "high", thinking: false }, // Dictionary: show gloss (訳語を表示) — only for saved answers without 訳
+  sentence: { model: CLAUDE_MODEL_SONNET, maxTokens: 340,  effort: "high", thinking: false }, // Example sentences
+  jiten:    { model: CLAUDE_MODEL_SONNET, maxTokens: 640,  effort: "high", thinking: false }, // Kanji dictionary (one request per character)
+  thes:     { model: CLAUDE_MODEL,        maxTokens: 370,  effort: "high", thinking: false }, // Synonyms
+  cmp:      { model: CLAUDE_MODEL_SONNET, maxTokens: 1300, effort: "high", thinking: false }, // Usage differences (使い分け)
+  kanji:    { model: CLAUDE_MODEL_SONNET, maxTokens: 290,  effort: "high", thinking: false }, // Kanji spelling (漢字表記)
+  // Furigana: readings only. Input can be a whole sentence, so max_tokens is generous.
+  // noGakusei: readings are the same in grade-6 mode, so no harness, and both levels share the answer (saved as standard).
   furi:     { model: CLAUDE_MODEL_SONNET, maxTokens: 1300, effort: "high", thinking: false, noGakusei: true },
-  // 言い回し: 「ふつうに言うか」の判定は知識と判断が要るので Opus で考えさせる（Opus 5.5 は考えるのを切れない）。
-  // 返事は 150〜300 トークンほど。残りは考える分。medium で足りないとき（判定がぶれる）は high にして max_tokens も増やす。
+  // Phrasing (言い回し): judging "is this how people normally say it" takes knowledge and judgment, so Opus thinks about it.
+  // Replies run about 150–300 tokens; the rest is for thinking. If medium isn't enough (verdicts wobble), switch to high and raise max_tokens too.
   iimawashi: { model: CLAUDE_MODEL_OPUS,  maxTokens: 4096, effort: "medium", thinking: true },
-  // 待てモードの「あとで」から1語選ぶ（lookup/pool.js）。返事は1行だけ。Opus 5.5 は考えるのを切れないので effort は low、
-  // max_tokens は考える分。noGakusei: 語を選ぶだけで説明は返らないので、小6モードでもハーネスをかけない。
+  // Picks one word from wait mode's (待てモード) "later" (あとで) list (lookup/pool.js). The reply is a single line; effort is low to keep the thinking short,
+  // and max_tokens is mostly for the thinking. noGakusei: it only picks a word and returns no explanation, so no harness even in grade-6 mode.
   pool:      { model: CLAUDE_MODEL_OPUS,  maxTokens: 2048, effort: "low", thinking: true, noGakusei: true }
 };
 
-// ── 待てモードの「あとで」: いま1語だけ調べるならどれか ────────────
-// 解析: parsePoolPick（lookup/pool.js）/ 選:（下の一覧の番号）
-// わざと薄いプロンプト: 語の一覧と「調べる価値」の基準だけ。理由は返させない（ピルに印を付けるだけなので）。
+// ── Wait mode's "later" list: if you look up just one word now, which one? ────────────
+// Parser: parsePoolPick (lookup/pool.js) / 選: (the word's number in the list below)
+// Deliberately thin prompt: just the word list and the "worth looking up" criteria. No reason is asked for (the app only marks a pill).
 function buildPoolPickPrompt(words) {
   return [
     "A learner of Japanese (upper-intermediate; reads native novels and manga) met the words below while reading and has not looked them up. They can look up only ONE of them now.",
@@ -54,11 +54,10 @@ function buildPoolPickPrompt(words) {
   ].join("\n");
 }
 
-// ── もしかして（辞書・漢字表記で共通）────────────
-// 解析: parseSuggestion / 候補:（なし のときは空。どのラベルより先に読む）
-// Q が実在の語・表記でない（打ちまちがい・漢字ちがい・賞も無い のような変換ミス）ときだけ 候補 を埋めさせ、
-// そのときは 候補 の行だけ返させる。アプリは「もしかして」だけを出し、推測の定義や表記はキャッシュに残らない。
-// 変換ミスは打った読みのまま（賞も無い → しょうもない。仕様もない／しようもない は読みがちがう）。
+// ── Did you mean (shared by dictionary and kanji spelling) ────────────
+// Parser: parseSuggestion / 候補: (empty when なし; read before any other label)
+// 候補 is filled in only when Q isn't a real word or spelling (a typo, a wrong kanji, or a conversion error like 賞も無い),
+// and then only the 候補 line is returned. The app shows just "did you mean", so guessed definitions or spellings never end up in the cache.
 function buildSuggestionRules() {
   return [
     "First decide whether Q is an established Japanese word, phrase or spelling.",
@@ -68,21 +67,17 @@ function buildSuggestionRules() {
   ];
 }
 
-// ── 辞書 ──────────────────────────────
-// 解析: parseDictResponse / 候補:, 見出し:, 活用:, 読み:, 表記:, 同音:（、区切り）, JA:（〔口語〕などのラベル入り）, 訳:
-// 辞書: Sonnet で定義（JA）を作る。英訳は「英訳を表示」で fetchEnOnly（Haiku）が JA から訳す。
-// 2026-10-08: Haiku + 短い定義の指示で「口が減らない＝おしゃべり」のような字面どおりの誤訳が出たため変更。
-// 2026-10-25: 訳:（語そのものの英語の訳語。定義の訳ではない）を同じ返事に足した。出力が10〜20トークン増えるだけで、別リクエストはいらない。
-// 「訳語を表示」で読みの横に出す。訳 のない保存済みの答えだけ buildGlossPrompt（Haiku）で後から取る。
-// 2026-11-05: かなだけで引いたとき、①②③ に同音の別の語（はし: 橋・箸・端）が混ざるか、どれか1語を黙って選んでいたので、
-// 表記:（定義した語の漢字。とても珍しい漢字なら なし）と 同音:（同じ読みのほかの語。最大4語）を足した。
-// 定義は いちばんよく指す1語だけ。アプリは 読み【表記】 と、同音語のボタン（押すとその漢字で辞書を引く）を出す。
-// Q に漢字があるときは どちらも なし（パーサーも捨てる）。
-// 2026-11-11: 活用した形（疲れ果て・美しく・食べなかった）で引くと、その形のまま定義して「〜の連用形」と JA に書いていたので、
-// 見出し:（辞書形。疲れ果て → 疲れ果てる）と 活用:（Q の形の名前。連用形 など）を足した。定義・読み・表記・訳は 見出し の語について。
-// アプリは 読み【見出し】 を見出しにして、上の小さい Q の横に 活用 を出す。例えば・改めて のような見出し語は Q のまま。
-// 2026-11-11: 「くだけた言い方。」のような使い方の説明を文で書かせず、決まったラベル（USAGE_LABELS、lookup/modes/dict.js）を
-// 〔口語〕のように JA に入れさせる。アプリはバッジにして、①②③ があればその番号のすぐ後ろに出す。
+// ── Dictionary ──────────────────────────────
+// Parser: parseDictResponse / 候補:, 見出し:, 活用:, 読み:, 表記:, 同音: (separated by 、), JA: (with labels like 〔口語〕), 訳:
+// Dictionary: Sonnet writes the definition (JA). The English translation is made from JA by fetchEnOnly (Haiku) via "show English translation" (英訳を表示).
+// Sonnet, not Haiku, writes definitions: Haiku translated idioms literally (口が減らない = おしゃべり).
+// 訳 is an English equivalent of the word itself, not a translation of the definition; the app shows it beside the reading via "show gloss" (訳語を表示).
+// Saved answers without 訳 get it afterwards from buildGlossPrompt (Haiku).
+// Kana-only Q: define only the word Q most often means; other words with that reading go in 同音 (the app shows them as buttons that look the word up in that kanji),
+// and 表記 gives the defined word's kanji (なし if very rare). When Q contains kanji, both are なし (the parser discards them too).
+// Inflected Q (疲れ果て, 美しく): 見出し is the dictionary form and 活用 names Q's form; the definition, reading, spelling and 訳 are about 見出し.
+// The app shows 読み【見出し】 as the heading, with 活用 next to the small Q above it.
+// Usage labels (USAGE_LABELS, lookup/modes/dict.js) go into JA as 〔口語〕 etc. instead of sentences; the app turns them into badges, right after the sense number when there are ①②③.
 function buildFreeLookupPrompt(query) {
   return [
     "Define this Japanese word or phrase the way a careful monolingual dictionary (大辞林・明鏡国語辞典) would.",
@@ -114,8 +109,8 @@ function buildFreeLookupPrompt(query) {
   ].join("\n");
 }
 
-// 訳語を表示（訳 のない保存済みの答えだけ）: 語そのものの英語の訳語。返すのは1行の英語（ラベルなし）。
-// JA は語義を選ぶためだけに渡す（定義を訳させるのではない）。
+// Show gloss (訳語を表示; only for saved answers without 訳): an English equivalent of the word itself. Returns one line of English (no label).
+// JA is passed only to pick the right sense (not to have the definition translated).
 function buildGlossPrompt(word, reading, ja) {
   return [
     "Give the closest English equivalent of this Japanese word or phrase itself, the way a 和英 dictionary would: a word or short phrase, not a definition or explanation.",
@@ -129,7 +124,7 @@ function buildGlossPrompt(word, reading, ja) {
   ].join("\n");
 }
 
-// 英訳を表示: 上の JA 定義を英語にするだけ。返すのは1行の英文（ラベルなし）。
+// Show English translation (英訳を表示): just renders the JA definition above in English. Returns one line of English (no label).
 function buildEnOnlyPrompt(word, reading, ja) {
   return [
     "Translate this Japanese dictionary definition into a short English gloss.",
@@ -143,8 +138,9 @@ function buildEnOnlyPrompt(word, reading, ja) {
   ].join("\n");
 }
 
-// ── 例文 ──────────────────────────────
-// 解析: parseSentenceResponse / JA:, EN:
+// ── Example sentences ──────────────────────────────
+// Parser: parseSentenceResponse / JA:, EN:
+// Varied sentences come from the prompt's instruction and the list of previous sentences (temperature can't be set).
 function buildSentencePrompt(query, context, previous) {
   const avoid = previous.length
     ? "Do not repeat or closely paraphrase any of these previous Japanese sentences:\n" + previous.map((s) => "- " + s.ja).join("\n") + "\n"
@@ -166,11 +162,11 @@ function buildSentencePrompt(query, context, previous) {
   return lines.join("\n");
 }
 
-// ── 漢字辞典 ────────────────────────────
-// 解析: parseJitenResponse / 字:, 訓:, 音:, 意味:, EN:, 語:（語は1行に 単語｜よみ｜意味 を1つ。語: の行をくり返す）
-// 2026-10-20: 1行に ; 区切りで並べさせたら 、 や ｜ で区切ってくることがあったので、1語1行にした。
-// 2026-10-21: 「4〜6語」だと、語の少ない字（逞）で同じ語を意味ごとにくり返して数を埋めたので、「最大6語・同じ語は1回」にした。
-// 表示順は 訓 → 音 → 意味 → EN（renderJitenCard）。パーサーはラベルで読むので行の順番は自由。
+// ── Kanji dictionary ────────────────────────────
+// Parser: parseJitenResponse / 字:, 訓:, 音:, 意味:, EN:, 語: (one 単語｜よみ｜意味 per line; the 語: line repeats)
+// One word per 語 line: lists separated by ; came back with mixed separators (、 or ｜).
+// "Up to N, each word once": a fixed count made the model pad kanji with few words (逞) by repeating a word once per sense.
+// Display order is 訓 → 音 → 意味 → EN (renderJitenCard). The parser reads by label, so the line order doesn't matter.
 function buildJitenPrompt(ch, query) {
   const lines = [
     "Kanji dictionary entry for this single kanji, as used in modern Japanese.",
@@ -197,8 +193,8 @@ function buildJitenPrompt(ch, query) {
   return lines.join("\n");
 }
 
-// ── 類義語 ─────────────────────────────
-// 解析: parseThesResponse / 類義:, 対義:（単語｜よみ｜意味 を ; で区切る。空なら なし）
+// ── Synonyms ─────────────────────────────
+// Parser: parseThesResponse / 類義:, 対義: (単語｜よみ｜意味 items separated by ;; なし if empty)
 function buildThesPrompt(query, context) {
   const lines = [
     "List close synonyms and antonyms for this Japanese word.",
@@ -216,9 +212,9 @@ function buildThesPrompt(query, context) {
   return lines.join("\n");
 }
 
-// ── 使い分け ────────────────────────────
-// 2〜3語（1語ならモデルが近い語を選ぶ）の違い。words は入力を区切った配列。
-// 解析: parseCmpResponse / 語:, 要点:, A:, 例A:, B:, 例B:, C:, 例C:, 共通:
+// ── Usage differences (使い分け) ────────────────────────────
+// The differences between 2–3 words (given 1 word, the model picks close words itself). words is the input split into an array.
+// Parser: parseCmpResponse / 語:, 要点:, A:, 例A:, B:, 例B:, C:, 例C:, 共通:
 function buildCmpPrompt(words, context) {
   const single = words.length === 1;
   const lines = [
@@ -244,16 +240,15 @@ function buildCmpPrompt(words, context) {
   return lines.join("\n");
 }
 
-// ── ふりがな ────────────────────────────
-// 語・フレーズ・動詞・文の読みだけ。意味・訳・説明はいらない。
-// 解析: parseFuriResponse / ルビ:, 読み:, 別:
-//   ルビ: Q をそのまま写し、漢字（や数字）のかたまりのすぐ後ろに {よみ} を足した形。かな・記号には付けない。
-//   読み: Q 全体のひらがな。ルビ: の本文が Q と合わないときは、アプリは ルビ を捨てて 読み だけ出す。
-//   別:   1語だけで、意味のちがう別の読みがあるとき（生物 → なまもの）。なければ なし。
-//   読み分け: 別 があるときだけ、読みごとに1行（いちばんふつうの読みが先）。「よみ｜どの読みかの手がかり」。
-//             parseFuriNotes が読む。2026-12-07 追加（根元 ねもと／こんげん、どちらか分からなかったので）。
-//             ふりがなは読みのためのモードなので、手がかりは短く（ラベル＋短い用例、20字ほど）。定義・説明・送り仮名の話は入れない
-//             （長いと読む流れが切れる。意味は辞書などのモードで）。
+// ── Furigana ────────────────────────────
+// Readings only, for a word, phrase, verb or sentence. No meaning, translation or explanation.
+// Parser: parseFuriResponse / ルビ:, 読み:, 別:
+//   ルビ: Q copied as-is, with {reading} added right after each run of kanji (or digits). Kana and punctuation get none.
+//   読み: all of Q in hiragana. When the ルビ: text doesn't match Q, the app drops ルビ and shows only 読み.
+//   別:   when a single word has another reading with a different meaning (生物 → なまもの). Otherwise なし.
+//   読み分け: only when there's a 別; one line per reading (most common reading first): "reading｜cue to which reading it is". Read by parseFuriNotes.
+//             Furigana is a mode for readings, so cues stay short (a label plus a short example, about 20 characters). No definitions, explanations or okurigana notes
+//             (long cues break the reading flow; meanings belong in the dictionary and other modes).
 function buildFuriPrompt(query) {
   return [
     "Give the reading of this Japanese text (a word, phrase, verb or sentence). Readings only: no meaning, translation or commentary, except the short 読み分け notes described below.",
@@ -290,13 +285,10 @@ function buildFuriPrompt(query) {
   ].join("\n");
 }
 
-// ── 漢字表記 ────────────────────────────
-// 解析: parseKanjiResponse / 候補:, 形:, 補足:, 使用:（0〜4）, 表記:
-// 2026-10-25: 形 に同じ読みの別の語（類義語）が入ることと、補足 と 使用 が食いちがうことがあったので、
-// 「形 は Q と同じ語・同じ読み」「使用・表記 は 補足 と同じ判断」を足し、補足 を 使用 より先に書かせる。
-// 2026-10-25: Q 自体が 形 とちがう漢字表記（穿く → 履く など）のとき、補足 が Q の表記にふれなかったので、
-// 「補足 で Q の表記の使われ方も一言」を足す。
-// パーサーはラベルで読むので行の順番は自由。
+// ── Kanji spelling ────────────────────────────
+// Parser: parseKanjiResponse / 候補:, 形:, 補足:, 使用: (0–4), 表記:
+// Each rule about 形, 補足 and 使用 in the prompt fixes a past failure (synonyms in 形, 補足 and 使用 disagreeing, 補足 ignoring Q's own spelling).
+// The parser reads by label, so the line order doesn't matter.
 function buildKanjiPrompt(query, context) {
   const lines = [
     "Judge how this Japanese word is normally written in modern Japanese.",
@@ -325,19 +317,13 @@ function buildKanjiPrompt(query, context) {
   return lines.join("\n");
 }
 
-// ── 言い回し ────────────────────────────
-// 語・フレーズ・文が「決まった言い方か、ふつうに言うか、作者の独自の表現か」の判定と、訳。
-// 解析: parseIimawashiResponse / ルビ:（ふりがなの ルビ: と同じ形。parseRubyLine）, 判定:（IIMAWASHI_VERDICTS のどれか）, 核:, 解説:, 直訳:, 訳:, 関連:（、区切り）
-// 2026-11-11: 見出し（入力）の漢字にふりがなを付けるため ルビ: を足した。別リクエストにせず同じ返事に入れる（数十トークン）。
-// 判定の分け方（2026-11-09）:
-//   定型   辞書の見出しになる慣用句・ことわざ・決まり文句（猫の手も借りたい）
-//   慣用的 見出しではないが、決まった比喩の部分を型どおりに使っていて、ふつうに言う（雲の上の話 ← 雲の上）
-//   普通   比喩なしの、字どおりの言葉の組み合わせ。自然だが、意味は部分から出る
-//   独自   作者の比喩・言葉遊び・珍しい組み合わせ。通じるが、ふつうは言わない
-//   不自然 誤用、またはネイティブには不自然
-//   不明   判断できない
-// 慣用的 と 普通 の境目は「決まった比喩の部分があるか（部分の字面から意味が出ないか）」。
-// 英語（直訳・訳）は漢字辞典の EN と同じく、同じ返事に入れて小さく出す。直訳は 訳 とほぼ同じなら表示しない（アプリ側）。
+// ── Phrasing (言い回し) ────────────────────────────
+// Judges whether a word, phrase or sentence is a set expression, an ordinary way of saying it, or the author's own wording, plus a translation.
+// Parser: parseIimawashiResponse / ルビ: (same format as furigana's ルビ:; parseRubyLine), 判定: (one of IIMAWASHI_VERDICTS), 核:, 解説:, 直訳:, 訳:, 関連: (separated by 、)
+// ルビ goes in the same reply, not a separate request.
+// The 判定 categories are defined in the prompt (values in IIMAWASHI_VERDICTS). The key boundary: 慣用的 has a conventional figurative piece whose meaning
+// doesn't follow from the literal words; 普通 doesn't.
+// The English (直訳・訳) goes in the same reply and is shown small, like EN in the kanji dictionary. 直訳 is hidden when it's nearly the same as 訳 (app side).
 function buildIimawashiPrompt(query) {
   return [
     "A learner reading Japanese fiction asks about this snippet: is it an established expression, a normal way to say it, or the author's own creative wording? Then translate it.",
