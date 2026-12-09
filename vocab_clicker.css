@@ -2140,6 +2140,26 @@ body.dragging-word .furi-float {
   overflow-wrap: anywhere;
 }
 
+/* 読んだ言葉と、そのとなりの 辞書・例文・漢字辞典 ボタン（lookup/furifloat.js、見た目は .jiten-follow-btn） */
+.furi-float-word-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+}
+
+.furi-float-word-row #furiFloatText {
+  min-width: 0;
+}
+
+.furi-float-go {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.furi-float-go[hidden] { display: none; }
+
 #furiFloatText ruby { ruby-align: center; }
 
 #furiFloatText rt {

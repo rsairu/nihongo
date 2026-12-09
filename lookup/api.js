@@ -38,13 +38,23 @@ function thinkingOffFor(model) {
   return null;
 }
 
+// prompt は文字列か { fixed, rest }（辞書）。{ fixed, rest } は fixed をキャッシュ付きの text ブロックにして、rest をその後ろに置く。
+// fixed は毎回同じ文字列なので、5分以内の次の辞書は fixed を 0.1 倍で読む（usage.cache_read_input_tokens）。
+function promptContent(prompt) {
+  if (typeof prompt === "string") return prompt;
+  return [
+    { type: "text", text: prompt.fixed, cache_control: { type: "ephemeral" } },
+    { type: "text", text: prompt.rest }
+  ];
+}
+
 // cfg は PROMPT_SETTINGS の1つ（model, maxTokens, effort, thinking）。temperature は送らない（5.5 世代は 400）。
 function buildClaudeBody(prompt, cfg, wantGakusei) {
   const model = cfg.model || CLAUDE_MODEL;
   const base = {
     model,
     max_tokens: cfg.maxTokens,
-    messages: [{ role: "user", content: prompt }]
+    messages: [{ role: "user", content: promptContent(prompt) }]
   };
   if (cfg.effort) base.output_config = { effort: cfg.effort };
   const off = cfg.thinking ? null : thinkingOffFor(model);
@@ -87,6 +97,11 @@ async function requestClaudeText(prompt, cfg, signal) {
     throw new Error(msg);
   }
   if (direct && GakuseiHarness) data = GakuseiHarness.formatResponse(data, wantGakusei);
+  // キャッシュの確認用：書いた（cache_creation）か読んだ（cache_read）かを console に出す
+  const u = data.usage || {};
+  if (u.cache_creation_input_tokens || u.cache_read_input_tokens) {
+    console.debug("[cache]", cfg.model, "write", u.cache_creation_input_tokens || 0, "read", u.cache_read_input_tokens || 0, "uncached", u.input_tokens || 0);
+  }
 
   // 考えたモデルの返事は thinking ブロックが先に来るので、text ブロックだけをつなぐ
   const text = (data.content || [])

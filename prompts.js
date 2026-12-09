@@ -78,7 +78,13 @@ function buildSuggestionRules() {
 // Inflected Q (疲れ果て, 美しく): 見出し is the dictionary form and 活用 names Q's form; the definition, reading, spelling and 訳 are about 見出し.
 // The app shows 読み【見出し】 as the heading, with 活用 next to the small Q above it.
 // Usage labels (USAGE_LABELS, lookup/modes/dict.js) go into JA as 〔口語〕 etc. instead of sentences; the app turns them into badges, right after the sense number when there are ①②③.
+// Prompt caching: returns { fixed, rest }. buildClaudeBody (lookup/api.js) sends fixed as a cached text block and rest after it.
+// fixed must not depend on the query (byte-identical every call) or the cache never hits. It must stay over 512 tokens to be cached at all.
 function buildFreeLookupPrompt(query) {
+  return { fixed: buildDictInstructions(), rest: "Q: " + query };
+}
+
+function buildDictInstructions() {
   return [
     "Define this Japanese word or phrase the way a careful monolingual dictionary (大辞林・明鏡国語辞典) would.",
     ...buildSuggestionRules(),
@@ -104,8 +110,7 @@ function buildFreeLookupPrompt(query) {
     "同音: <other words with the same reading, or なし>",
     "JA: <Japanese definition, all on ONE line>",
     "訳: <closest English equivalent of the word you defined>",
-    "",
-    "Q: " + query
+    ""
   ].join("\n");
 }
 
@@ -249,7 +254,12 @@ function buildCmpPrompt(words, context) {
 //   読み分け: only when there's a 別; one line per reading (most common reading first): "reading｜cue to which reading it is". Read by parseFuriNotes.
 //             Furigana is a mode for readings, so cues stay short (a label plus a short example, about 20 characters). No definitions, explanations or okurigana notes
 //             (long cues break the reading flow; meanings belong in the dictionary and other modes).
+// Prompt caching: returns { fixed, rest } like buildFreeLookupPrompt (see there). Shared by the ふりがな tab and 読みの小窓, so they share one cache.
 function buildFuriPrompt(query) {
+  return { fixed: buildFuriInstructions(), rest: "Q: " + query };
+}
+
+function buildFuriInstructions() {
   return [
     "Give the reading of this Japanese text (a word, phrase, verb or sentence). Readings only: no meaning, translation or commentary, except the short 読み分け notes described below.",
     "Read it the way a native speaker would read it aloud in this context: correct rendaku, 熟字訓 (今日・大人・明日), counters and numbers.",
@@ -280,8 +290,7 @@ function buildFuriPrompt(query) {
     "ルビ: 昨日{きのう}は雨{あめ}が降{ふ}った。",
     "読み: きのうはあめがふった。",
     "別: なし",
-    "",
-    "Q: " + query
+    ""
   ].join("\n");
 }
 

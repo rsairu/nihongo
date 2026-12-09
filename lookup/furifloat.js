@@ -124,7 +124,47 @@ function setFuriFloatPinned(pinned) {
 
 // ---- 調べる（ふりがなの prompt だけ。履歴・モード・待てモードには触らない） ----
 
+// 読んだ言葉のとなりの丸ボタン（漢字辞典の「よく使う言葉」と同じ見た目）: 辞書・例文・漢字辞典で調べるパネルに送る。
+// これは helperLookup を通る（履歴に入る・待てモードで止まる）。小窓の読みそのものは今までどおり helperLookup を通らない。
+// 辞書がふつう（.active で強めに出す）。
+const furiFloatGo = document.getElementById("furiFloatGo");
+const FURI_FLOAT_GO_MODES = [
+  { mode: "dict", icon: "lookup.png" },
+  { mode: "sentence", icon: "sentence.png" },
+  { mode: "jiten", icon: "jiten.png" }
+];
+let furiFloatQuery = "";
+
+function renderFuriFloatGo() {
+  for (const m of FURI_FLOAT_GO_MODES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "jiten-follow-btn furi-float-go-btn";
+    btn.dataset.mode = m.mode;
+    btn.classList.toggle("active", m.mode === "dict");
+    const label = HELPER_MODE_LABELS[m.mode] + "で調べる";
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+    const img = document.createElement("img");
+    img.className = "mode-icon";
+    img.src = "icons_png/web/" + m.icon;
+    img.alt = "";
+    img.width = 48;
+    img.height = 48;
+    btn.append(img);
+    btn.addEventListener("click", () => {
+      if (!furiFloatQuery || readingBlocked()) return;
+      helperLookup(furiFloatQuery, { mode: m.mode });
+      pulseLookupBox();
+    });
+    furiFloatGo.append(btn);
+  }
+}
+
+renderFuriFloatGo();
+
 function renderFuriFloatMessage(text, isError) {
+  furiFloatGo.hidden = true;
   furiFloatResult.hidden = false;
   syncFuriFloatClear();
   furiFloatResult.classList.toggle("error", !!isError);
@@ -172,6 +212,8 @@ function renderFuriFloatEntry(entry, query) {
   syncFuriFloatClear();
   furiFloatResult.classList.remove("error");
   fillFuriEntry(furiFloatText, furiFloatReading, furiFloatAlt, entry, query);
+  furiFloatQuery = query;
+  furiFloatGo.hidden = false;
 }
 
 // ---- 手書き: 入力欄に直接書く（切り替えなし） ----
@@ -260,6 +302,8 @@ function clearFuriFloat(e) {
   furiFloatInput.value = "";
   furiFloatResult.hidden = true;
   furiFloatResult.classList.remove("error");
+  furiFloatGo.hidden = true;
+  furiFloatQuery = "";
   furiFloatText.textContent = "";
   furiFloatReading.textContent = "";
   furiFloatAlt.replaceChildren();
