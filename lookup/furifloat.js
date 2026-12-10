@@ -2,7 +2,9 @@
 // - helperLookup を通らない: 履歴に入らず（record_lookup なし）、表示中のタブ・モードも変えず、待てモードのお休みにも止められない。
 // - 答えは保存しない（persistModeEntry なし）。ふりがなタブのキャッシュ（furiCache）にあれば使うが、書き込みは自分の furiFloatCache だけ。
 //   furiCache に書くと、あとでタブで同じ語を調べたときにキャッシュ当たりになって保存されなくなるため。
-// - 📌 固定（data-dock="pinned"）: 右下に止まる。外す（"float"）: 見出しをつかんで好きな場所へ動かせる。位置は localStorage。
+// - 開くボタン (#furiFloatBtn) は 調べる の右（#helperForm の中）。
+// - ふつうは固定なし（"float"）: 見出しをつかんで好きな場所へ動かせる。動かす前は、モードのアイコンの下・履歴タブの左に置く
+//   （defaultFuriFloatPosition）。📌 固定（data-dock="pinned"）: 右下に止まる。位置は localStorage。
 // - 開閉・固定・位置は localStorage（FURI_FLOAT_STORAGE_KEY）。ほかの設定と同じく Supabase には書かない。
 // - 入力欄は「打つ」と「書く」を切り替えなしで受ける（下の「手書き」）。
 
@@ -20,11 +22,15 @@ const furiFloatAlt = document.getElementById("furiFloatAlt");
 
 const FURI_FLOAT_STORAGE_KEY = "vocab-clicker-furi-float";
 const FURI_FLOAT_MARGIN = 8;
+// 保存の形の版。2: 固定なしがふつうになった（2026-12-10）。古い版の 固定・位置 は捨てて、新しいふつうから始める。
+const FURI_FLOAT_STATE_VERSION = 2;
+// ふつうの位置: モードのアイコンとの間・履歴タブとの間
+const FURI_FLOAT_DEFAULT_GAP = 16;
 
 /** 小窓だけで取った答え。保存しない。 */
 const furiFloatCache = {};
 
-let furiFloatState = { open: false, pinned: true, x: null, y: null };
+let furiFloatState = { open: false, pinned: false, x: null, y: null };
 let furiFloatController = null;
 let furiFloatFetchId = 0;
 
@@ -32,11 +38,12 @@ function loadFuriFloatState() {
   try {
     const raw = JSON.parse(localStorage.getItem(FURI_FLOAT_STORAGE_KEY) || "null");
     if (raw && typeof raw === "object") {
+      const current = raw.v === FURI_FLOAT_STATE_VERSION;
       furiFloatState = {
         open: !!raw.open,
-        pinned: raw.pinned !== false,
-        x: Number.isFinite(raw.x) ? raw.x : null,
-        y: Number.isFinite(raw.y) ? raw.y : null,
+        pinned: current && raw.pinned === true,
+        x: current && Number.isFinite(raw.x) ? raw.x : null,
+        y: current && Number.isFinite(raw.y) ? raw.y : null,
       };
     }
   } catch (_) {
@@ -46,7 +53,7 @@ function loadFuriFloatState() {
 
 function saveFuriFloatState() {
   try {
-    localStorage.setItem(FURI_FLOAT_STORAGE_KEY, JSON.stringify(furiFloatState));
+    localStorage.setItem(FURI_FLOAT_STORAGE_KEY, JSON.stringify({ ...furiFloatState, v: FURI_FLOAT_STATE_VERSION }));
   } catch (_) {
     /* ignore */
   }
@@ -62,6 +69,20 @@ function clampFuriFloatPosition(x, y) {
     x: Math.min(Math.max(FURI_FLOAT_MARGIN, x), maxX),
     y: Math.min(Math.max(FURI_FLOAT_MARGIN, y), maxY),
   };
+}
+
+// まだ動かしていないときの場所: モードのアイコンの下（入力欄と同じ高さから）、履歴タブの左端より左（右端をそろえる）。
+// 左に小窓の幅が入らないときは画面の左端に寄せる（clamp）。
+function defaultFuriFloatPosition() {
+  const modes = document.getElementById("helperModes");
+  const history = document.getElementById("helperHistory");
+  const modesRect = modes ? modes.getBoundingClientRect() : null;
+  // 履歴が出ていない（まだ1語も調べていない）ときは、履歴が並ぶ箱（.lookup-box）の左端で
+  const edge = history && (history.offsetParent ? history : history.parentElement);
+  const historyRect = edge ? edge.getBoundingClientRect() : null;
+  const y = modesRect ? modesRect.bottom + FURI_FLOAT_DEFAULT_GAP : FURI_FLOAT_MARGIN;
+  const right = historyRect ? historyRect.left - FURI_FLOAT_DEFAULT_GAP : furiFloat.offsetWidth + FURI_FLOAT_MARGIN;
+  return clampFuriFloatPosition(right - furiFloat.offsetWidth, y);
 }
 
 function applyFuriFloatState() {
@@ -80,8 +101,9 @@ function applyFuriFloatState() {
     return;
   }
   if (furiFloatState.x == null || furiFloatState.y == null) {
-    furiFloat.style.left = "";
-    furiFloat.style.top = "";
+    const def = defaultFuriFloatPosition();
+    furiFloat.style.left = def.x + "px";
+    furiFloat.style.top = def.y + "px";
     return;
   }
   const pos = clampFuriFloatPosition(furiFloatState.x, furiFloatState.y);

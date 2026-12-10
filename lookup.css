@@ -133,7 +133,8 @@ body.lookup-body {
   gap: 10px;
   align-items: center;
   width: 100%;
-  max-width: 30rem;
+  /* 30rem は入力欄ぶん。右に 読みの小窓ボタン（48px + gap）が増えたので、そのぶん広げて入力欄の幅を変えない */
+  max-width: calc(30rem + 58px);
   margin: 0 auto;
 }
 
@@ -208,6 +209,18 @@ body.lookup-body {
 .lookup-page #helperBtn {
   padding: 10px 24px;
   font-size: 1rem;
+}
+
+/* 読みの小窓ボタン（調べる の右）: 左の手書きトグルと同じ大きさ */
+.lookup-page .furi-float-btn {
+  width: 48px;
+  height: 48px;
+  border-width: 2px;
+}
+
+.lookup-page .furi-float-btn img {
+  width: 28px;
+  height: 28px;
 }
 
 .lookup-page #helperHistory {
@@ -625,7 +638,8 @@ body.lookup-body {
     gap: 4px;
   }
 
-  .lookup-page .handwriting-toggle {
+  .lookup-page .handwriting-toggle,
+  .lookup-page .furi-float-btn {
     width: 42px;
     height: 42px;
   }

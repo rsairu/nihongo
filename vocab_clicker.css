@@ -138,7 +138,7 @@ h1 {
   color: var(--muted);
 }
 
-/* 右上: 読みの小窓ボタンと ⚙。折り返しても離れないようにまとめる */
+/* 右上: ⚙ の入れ物（読みの小窓ボタンは 調べる の右に移した） */
 .topbar-tools {
   display: flex;
   align-items: center;
@@ -1824,27 +1824,32 @@ body.dragging-word .helper-mode[data-mode="iimawashi"] {
   overflow-wrap: anywhere;
 }
 
-/* 読みの小窓（lookup/furifloat.js）: 右上の ふりがな ボタンで開く。調べるパネルとは別で、履歴にも待てモードにも関係しない。
-   data-dock="pinned" は右下に固定、"float" は見出しをつかんで動かせる（位置は JS が left/top で置く）。 */
+/* 読みの小窓（lookup/furifloat.js）: 調べる の右の丸い ふりがな ボタンで開く。調べるパネルとは別で、履歴にも待てモードにも関係しない。
+   data-dock="pinned" は右下に固定、"float"（ふつう）は見出しをつかんで動かせる（位置は JS が left/top で置く）。
+   ボタンは入力欄の左の手書きトグルと同じ大きさ。lookup.css で大きいサイズに上書き */
 .furi-float-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   align-self: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  background: var(--card);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 50%;
+  cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
 
 .furi-float-btn img {
-  width: 20px;
-  height: 20px;
-  opacity: 0.75;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  opacity: 0.85;
 }
 
 .furi-float-btn:hover,
@@ -1887,7 +1892,7 @@ body.dragging-word .helper-mode[data-mode="iimawashi"] {
 .furi-float[data-dock="float"] {
   right: auto;
   bottom: auto;
-  /* JS が位置を入れるまでは右下と同じ場所 */
+  /* JS が位置を入れるまでの仮の場所（ふつうは JS が履歴の左・モードの下に置く） */
   left: calc(100vw - min(22rem, calc(100vw - 16px)) - 20px);
   top: 50vh;
 }
@@ -2941,7 +2946,7 @@ button.did-you-mean-btn:focus-visible {
     row-gap: 8px;
   }
 
-  /* 読みの小窓と ⚙ は行の右端に置き、メニュー（右揃え）が画面に収まるように */
+  /* ⚙ は行の右端に置き、メニュー（右揃え）が画面に収まるように */
   .topbar-tools {
     margin-left: auto;
   }

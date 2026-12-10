@@ -30,7 +30,7 @@ but it's smaller, and it sits next to the vocab bubbles.
   one line high with `white-space: pre` (scrolls sideways like the old input). In ふりがな (`[data-mode="furi"]`) and
   言い回し (`[data-mode="iimawashi"]`) it is twice as tall and wraps. Enter submits (keydown handler), and line breaks are stripped on input and in `helperLookup`
   (`stripLineBreaks`). The height is `calc(1.2em + padding + border)`: change it together with the padding.
-  On lookup.html `.lookup-row` has `width: 100%; max-width: 30rem`, the width the old `<input>` gave it.
+  On lookup.html `.lookup-row` has `width: 100%; max-width: calc(30rem + 58px)`: 30rem is the width the old `<input>` gave it, plus the 読みの小窓 button right of 調べる.
 
 ## Shared code: why drift breaks things
 
@@ -143,12 +143,15 @@ These are plain `<script>` tags, not modules, so every file's top-level `const` 
   - English is hidden like 辞書's 英訳: one 英訳を表示 button (`#helperIimawashiEnBtn`) shows both 訳 and 直訳 (`#helperIimawashiEn`).
     They come in the same reply, so no second request. 直訳 is left out when it's the same as 訳 (`sameEnglish`). Shown/hidden is
     remembered per history item (`modeState(item, "iimawashi").enShown`, passed to `renderIimawashiEntry` by `paintHelperItem`).
-- 読みの小窓 (2026-12-07, `lookup/furifloat.js`): a floating ふりがな panel, opened by the round furigana button (`#furiFloatBtn`) left of ⚙ in the topbar
-  (both sit in `.topbar-tools` so they wrap together). `#furiFloat` sits at the end of `<body>` on both pages, with its own input (`#furiFloatInput`), form and result
+- 読みの小窓 (2026-12-07, `lookup/furifloat.js`): a floating ふりがな panel, opened by the round furigana button (`#furiFloatBtn`) right of 調べる, inside `#helperForm`
+  (moved there from the topbar 2026-12-10; same size as `.handwriting-toggle` on the left, and `.lookup-row`'s max-width grew by its 48px + gap so the input keeps its width). `#furiFloat` sits at the end of `<body>` on both pages, with its own input (`#furiFloatInput`), form and result
   (`#furiFloatText` / `#furiFloatReading` / `#furiFloatAlt`, drawn by the same `fillFuriEntry` as the tab; `copyFuriReading` for click-to-copy).
   - It calls `fetchFuriEntry` directly, **never `helperLookup`**: no history row (`record_lookup`), no tab/mode change, and 待てモード doesn't block it or start a cooldown.
   - Not saved: it reads `furiCache` but writes only its own in-memory `furiFloatCache` (writing `furiCache` would make a later tab lookup a cache hit that never gets persisted).
   - 📌 `#furiFloatPinBtn`: `data-dock="pinned"` = fixed bottom-right (full width at the bottom on phones); `"float"` = drag the header (`#furiFloatHead`, pointer events) anywhere, clamped to the viewport.
+    Unpinned (`"float"`) is the default. Until it's dragged (x / y null), `defaultFuriFloatPosition` puts it under `#helperModes` with its right edge 16px left of `#helperHistory`
+    (the lookup box's left edge when there's no history), clamped to the window, so it slides to the left edge when the window is too narrow.
+    Saved state carries `v: FURI_FLOAT_STATE_VERSION` (2); state saved before that keeps only `open`, so old pinned / x / y reset to the new default.
     Open / pinned / x / y live in localStorage (`vocab-clicker-furi-float`), synced between tabs. Esc clears the ink, then the input and answer, then closes. Dropping a bubble or text on the panel reads it.
   - × `#furiFloatClear` (top-right inside `.furi-float-field`, above the ink canvas): `clearFuriFloat` empties the input, ink and answer and aborts a pending fetch.
     `syncFuriFloatClear` shows it only when there's text, ink or an answer; call it wherever one of those changes.
