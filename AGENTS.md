@@ -110,7 +110,7 @@ These are plain `<script>` tags, not modules, so every file's top-level `const` 
   `usageLineNodes` turns each line into [number, badges, text], moving known labels to just after ① (or the line start) wherever the model put them; unknown 〔…〕 stay text.
   Badges are sorted by their order in `USAGE_LABELS` (a fixed ranking, like adjective order: 新 first, then the hurtful ones, then slang, then register, then age), so array order is display order.
   〔新〕 is a label too (badge text 新用法, `inPrompt: false` because the prompt asks for it in its own rule). Line splitting (`splitSenses`, `NEW_USAGE_SPLIT_RE`) and `.def-new` still key off the raw 〔新〕 text before badges are made.
-  To add a label, add one row to `USAGE_LABELS` where it should rank. `buildEnOnlyPrompt` drops the labels from 英訳 (〔新〕 → "(newer usage)"); the history page strips all of them from its one-line preview.
+  To add a label, add one row to `USAGE_LABELS` where it should rank. `buildEnOnlyPrompt` drops the labels from 英訳 (〔新〕 → "(newer usage)"), and `englishWithUsageLabels` puts the same badges back into `#helperEn` from JA: a numbered sense's labels after the same number, whole-word labels at the start, "(newer usage)" → 新用法; the history page strips all of them from its one-line preview.
 - New mode: add its builder and a `PROMPT_SETTINGS` entry to `prompts.js`. Put its parse / fetch / render code in a new `lookup/modes/<mode>.js`
   and add that `<script>` to both pages next to the other modes. Then add the mode to `HELPER_MODES` and the label maps, `createCacheBank`,
   `createHelperItem` / `modeState`, `cachedModeEntry` / `cacheModeEntry`, `paintHelperItem`, `runHelperFetch` (all in `lookup/core.js`),

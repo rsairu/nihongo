@@ -323,7 +323,7 @@ const SENSE_MARK_FIRST = 0x2460; // ①
 const SENSE_MARK_LAST = 0x2473;  // ⑳
 const SENSE_TRIM_RE = /^[\s、,;；/／]+|[\s、,;；/／]+$/g;
 
-// 〔新〕（新しい用法）も1行に分ける（表示は 新用法 のバッジ）。英訳では buildEnOnlyPrompt が "(newer usage)" に置き換える。
+// 〔新〕（新しい用法）も1行に分ける（表示は 新用法 のバッジ）。英訳では buildEnOnlyPrompt が "(newer usage)" に置き換え、englishWithUsageLabels が 〔新〕 に戻す。
 // 「③〔新〕…」のように番号のすぐ後ろにあるときは切らない（番号の行のまま）。
 // 番号と 〔新〕 の間に使い方のラベルがあるとき（②〔俗語〕〔新〕…）や、行頭のラベルの後ろでも切らない。
 const NEW_USAGE_SPLIT_RE = /(?<!(?:^|[①-⑳])(?:\s*〔[^〔〕\s]{1,10}〕)*\s*)(?=〔新〕|\(newer usage\))/i;
@@ -443,6 +443,42 @@ function usageLineNodes(line) {
   return nodes;
 }
 
+// 英訳にも JA と同じバッジを出す。英訳のプロンプトはラベルを落とさせる（〔新〕 だけ "(newer usage)" で残る）ので、
+// JA の行からラベルを拾って英訳の同じ場所に 〔…〕 で差し込み、あとは renderSenseLines / usageLineNodes に任せる。
+// 番号（①）の行のラベルは英訳の同じ番号の後ろ、番号のない行（語全体）のラベルは英訳の先頭。
+function usageTagsIn(line) {
+  const labels = [];
+  for (const m of String(line || "").matchAll(USAGE_TAG_RE)) {
+    const label = findUsageLabel(m[1]);
+    if (label && label.key !== "新" && !labels.includes(label)) labels.push(label);
+  }
+  return labels.map((l) => "〔" + l.key + "〕").join("");
+}
+
+function englishWithUsageLabels(en, ja) {
+  let text = String(en || "").replace(/\(newer usage\)/gi, "〔新〕");
+  if (!text) return text;
+  let wordTags = "";
+  for (const line of splitSenses(ja)) {
+    const tags = usageTagsIn(line);
+    if (!tags) continue;
+    if (isSenseLine(line)) {
+      const at = text.indexOf(line[0]);
+      if (at >= 0) text = text.slice(0, at + 1) + tags + text.slice(at + 1);
+    } else if (isNewUsageLine(line)) {
+      const at = text.indexOf("〔新〕");
+      if (at >= 0) text = text.slice(0, at + 3) + tags + text.slice(at + 3);
+    } else {
+      wordTags += tags;
+    }
+  }
+  return wordTags + text;
+}
+
+function renderDictEnglish(en, ja) {
+  renderSenseLines(helperEn, englishWithUsageLabels(en, ja));
+}
+
 function renderDictEntry(entry, enShown, glossShown) {
   if (isSuggestionEntry(entry)) {
     helperEntry = null; // 英訳・訳語の対象にしない
@@ -461,7 +497,7 @@ function renderDictEntry(entry, enShown, glossShown) {
   helperKana.textContent = entry.reading || "…";
   renderDictHeadword(entry);
   renderSenseLines(helperDef, entry.ja);
-  renderSenseLines(helperEn, entry.en);
+  renderDictEnglish(entry.en, entry.ja);
   const answered = Boolean(entry.reading && entry.ja);
   helperEnBtn.classList.toggle("visible", answered);
   helperEnBtn.disabled = false;
@@ -505,7 +541,7 @@ async function ensureHelperEnglish() {
     if (target) target.dict.entry = next;
     if (helperActiveId === targetId) {
       helperEntry = next;
-      renderSenseLines(helperEn, en);
+      renderDictEnglish(en, sourceEntry.ja);
       helperEnBtn.disabled = false;
     }
     return en;
